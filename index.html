@@ -1,0 +1,2220 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0b1220">
+  <title>収束バトル — 制御工学カードゲーム（1人用体験版）</title>
+  <style>
+    /* ==========================================================
+       デザイントークン（複数人版 client.html と完全統一）
+       ========================================================== */
+    :root {
+      --bg: #0b1220;
+      --bg-2: #101a2e;
+      --panel: rgba(255, 255, 255, 0.045);
+      --panel-2: rgba(255, 255, 255, 0.08);
+      --line: rgba(255, 255, 255, 0.09);
+      --line-2: rgba(255, 255, 255, 0.16);
+      --text: #e6edf6;
+      --muted: #8b9bb4;
+      --faint: #5b6b85;
+      --accent: #5eead4;
+      --accent-ink: #052e2b;
+      --gold: #fbbf24;
+      --ok: #34d399;
+      --warn: #fbbf24;
+      --danger: #f87171;
+
+      --k-gain: #f59e0b;
+      --k-curse: #a855f7;
+      --k-pole: #3b82f6;
+      --k-zero: #14b8a6;
+      --k-mine: #ef4444;
+      --k-disarm: #22c55e;
+
+      --card-w: 96px;
+      --card-h: 132px;
+      --radius: 14px;
+      --font: "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
+      --mono: "JetBrains Mono", "Cascadia Mono", Consolas, "SFMono-Regular", monospace;
+      --math: "Cambria Math", "STIX Two Math", "Latin Modern Math", "Times New Roman", serif;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; }
+
+    body {
+      font-family: var(--font);
+      color: var(--text);
+      background:
+        radial-gradient(1200px 620px at 50% -12%, #1a3a5a 0%, rgba(26, 58, 90, 0) 62%),
+        radial-gradient(900px 500px at 110% 110%, rgba(94, 234, 212, 0.07) 0%, rgba(94, 234, 212, 0) 60%),
+        var(--bg);
+      background-attachment: fixed;
+      min-height: 100vh;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background-image:
+        linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+      background-size: 32px 32px;
+      mask-image: radial-gradient(ellipse at 50% 30%, #000 30%, transparent 75%);
+      z-index: 0;
+    }
+
+    .wrap {
+      position: relative;
+      z-index: 1;
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 18px 16px 145px;
+    }
+
+    h1, h2, h3 { margin: 0; font-weight: 700; letter-spacing: 0.01em; }
+    .num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+    /* ==========================================================
+       ボタン・入力
+       ========================================================== */
+    button {
+      font: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      padding: 10px 18px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      background: var(--accent);
+      color: var(--accent-ink);
+      cursor: pointer;
+      transition: transform .12s ease, box-shadow .2s ease, background .2s ease, opacity .2s;
+      box-shadow: 0 6px 20px -8px rgba(94, 234, 212, 0.6);
+      white-space: nowrap;
+    }
+
+    button:hover { transform: translateY(-1px); box-shadow: 0 10px 26px -10px rgba(94, 234, 212, 0.8); }
+    button:active { transform: translateY(0); }
+    button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    button.ghost {
+      background: var(--panel);
+      color: var(--text);
+      border-color: var(--line-2);
+      box-shadow: none;
+    }
+    button.ghost:hover { background: var(--panel-2); }
+
+    button.gold-btn {
+      background: rgba(251, 191, 36, .16);
+      color: #fde68a;
+      border-color: rgba(251, 191, 36, .45);
+      box-shadow: none;
+    }
+    button.gold-btn:hover { background: rgba(251, 191, 36, .26); }
+
+    button.danger { background: transparent; color: var(--danger); border-color: rgba(248, 113, 113, .45); box-shadow: none; }
+    button.danger:hover { background: rgba(248, 113, 113, .1); }
+    button.small { font-size: 12px; padding: 5px 10px; border-radius: 8px; }
+    button:disabled { opacity: .35; cursor: not-allowed; transform: none; box-shadow: none; }
+
+    select {
+      font: inherit;
+      color: var(--text);
+      background: rgba(0, 0, 0, .25);
+      border: 1px solid var(--line-2);
+      border-radius: 10px;
+      padding: 7px 10px;
+      font-size: 13px;
+      min-width: 0;
+    }
+    select option { background: var(--bg-2); }
+    .lie-rate { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 13px; color: var(--muted); }
+
+    /* ==========================================================
+       パネル・バッジ
+       ========================================================== */
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 18px;
+      backdrop-filter: blur(6px);
+    }
+    .panel + .panel { margin-top: 16px; }
+
+    .panel-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--panel-2);
+      color: var(--muted);
+      border: 1px solid var(--line);
+      white-space: nowrap;
+    }
+    .badge.accent { color: var(--accent); border-color: rgba(94, 234, 212, .35); background: rgba(94, 234, 212, .08); }
+    .badge.gold { color: var(--gold); border-color: rgba(251, 191, 36, .35); background: rgba(251, 191, 36, .08); }
+    .badge.ok { color: var(--ok); border-color: rgba(52, 211, 153, .35); background: rgba(52, 211, 153, .08); }
+    .badge.danger { color: var(--danger); border-color: rgba(248, 113, 113, .35); background: rgba(248, 113, 113, .08); }
+
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); display: inline-block; }
+    .dot.on { background: var(--ok); box-shadow: 0 0 0 3px rgba(52, 211, 153, .18); }
+
+    .note { font-size: 13px; color: var(--muted); }
+
+    .callout {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, .04);
+      border: 1px solid var(--line);
+      font-size: 13px;
+      color: var(--muted);
+      margin: 12px 0;
+    }
+    .callout b { color: var(--text); }
+    .callout.paper {
+      border-color: rgba(94, 234, 212, .4);
+      background: rgba(94, 234, 212, .08);
+      color: #ccfbf1;
+    }
+
+    /* ==========================================================
+       ヘッダー・ステップバー
+       ========================================================== */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; cursor: pointer; }
+    .logo {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      display: grid;
+      place-items: center;
+      background: linear-gradient(135deg, rgba(94, 234, 212, .25), rgba(59, 130, 246, .25));
+      border: 1px solid rgba(94, 234, 212, .35);
+    }
+    .brand h1 { font-size: 20px; }
+    .brand small { display: block; font-size: 11px; color: var(--muted); letter-spacing: .14em; text-transform: uppercase; }
+    .meta { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+    .stepper {
+      display: grid;
+      gap: 6px;
+      margin-bottom: 18px;
+    }
+    .step {
+      position: relative;
+      padding: 8px 10px 10px;
+      font-size: 12px;
+      color: var(--faint);
+      border-radius: 10px;
+      background: rgba(255, 255, 255, .02);
+      border: 1px solid var(--line);
+      text-align: center;
+      font-weight: 700;
+    }
+    .step::after {
+      content: "";
+      position: absolute;
+      left: 10px;
+      right: 10px;
+      bottom: 5px;
+      height: 3px;
+      border-radius: 3px;
+      background: var(--line);
+    }
+    .step.done { color: var(--muted); }
+    .step.done::after { background: rgba(94, 234, 212, .4); }
+    .step.now { color: var(--text); border-color: rgba(94, 234, 212, .45); background: rgba(94, 234, 212, .07); }
+    .step.now::after { background: var(--accent); box-shadow: 0 0 12px var(--accent); }
+
+    /* ==========================================================
+       レイアウト・テーブル
+       ========================================================== */
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 320px;
+      gap: 18px;
+      align-items: start;
+    }
+    .table {
+      background:
+        radial-gradient(120% 90% at 50% 0%, rgba(20, 184, 166, .10), rgba(20, 184, 166, 0) 60%),
+        rgba(255, 255, 255, .03);
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      padding: 20px;
+    }
+    .zone + .zone { margin-top: 22px; }
+    .zone-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+    .zone-head h3 { font-size: 15px; }
+    .zone-head .note { font-size: 12px; }
+    .cards { display: flex; flex-wrap: wrap; gap: 12px; }
+    .zone .cards { padding-top: 10px; }
+    .empty {
+      padding: 22px;
+      text-align: center;
+      color: var(--faint);
+      border: 1px dashed var(--line-2);
+      border-radius: 14px;
+      font-size: 13px;
+    }
+
+    /* ==========================================================
+       カード
+       ========================================================== */
+    .card {
+      --kc: var(--muted);
+      position: relative;
+      width: var(--card-w);
+      height: var(--card-h);
+      border-radius: var(--radius);
+      background: linear-gradient(180deg, #ffffff 0%, #eef2f7 100%);
+      color: #0f172a;
+      box-shadow: 0 10px 24px -12px rgba(0, 0, 0, .7), inset 0 0 0 1px rgba(15, 23, 42, .08);
+      display: flex;
+      flex-direction: column;
+      overflow: visible;
+      user-select: none;
+      transition: transform .18s cubic-bezier(.2, .8, .2, 1), box-shadow .18s ease;
+      flex: none;
+    }
+    .card::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto 0;
+      height: 5px;
+      border-radius: var(--radius) var(--radius) 0 0;
+      background: var(--kc);
+    }
+    .card.k-gain { --kc: var(--k-gain); }
+    .card.k-curse { --kc: var(--k-curse); }
+    .card.k-pole { --kc: var(--k-pole); }
+    .card.k-zero { --kc: var(--k-zero); }
+    .card.k-mine { --kc: var(--k-mine); }
+    .card.k-disarm { --kc: var(--k-disarm); }
+    .card.k-curse, .card.k-mine { background: linear-gradient(180deg, #fff7f7 0%, #f3e9ee 100%); }
+
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 9px 9px 0;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: .06em;
+      color: var(--kc);
+    }
+    .card-icon {
+      width: 20px;
+      height: 20px;
+      border-radius: 6px;
+      display: grid;
+      place-items: center;
+      background: color-mix(in srgb, var(--kc) 14%, transparent);
+      font-size: 12px;
+    }
+    .card-face {
+      flex: 1;
+      display: grid;
+      place-items: center;
+      padding: 0 6px;
+      font-family: var(--math);
+      font-size: 22px;
+      line-height: 1.1;
+      text-align: center;
+      white-space: nowrap;
+    }
+    .card-face i { font-style: italic; }
+    .card-face .op { font-style: normal; margin: 0 .08em; }
+    .card-face .big { font-size: 32px; font-weight: 600; letter-spacing: -.01em; }
+    .card-face .times { font-size: .6em; color: #64748b; margin-right: 2px; vertical-align: .25em; }
+    .frac { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; }
+    .frac > span { padding: 0 3px; white-space: nowrap; }
+    .frac > span:first-child { border-bottom: 1.6px solid currentColor; padding-bottom: 2px; }
+    .frac > span:last-child { padding-top: 2px; }
+    .card-face .frac { font-size: 19px; }
+    .card-face .big .frac { font-size: 22px; }
+    .card-foot { padding: 0 8px 9px; font-size: 9.5px; color: #64748b; text-align: center; line-height: 1.3; }
+
+    .card.culprit { outline: 3px solid #f87171; outline-offset: 2px; }
+    .card.special { box-shadow: 0 0 0 3px var(--gold), 0 18px 36px -12px rgba(251, 191, 36, .5); }
+    .card-tag {
+      position: absolute; top: -9px; left: 50%; transform: translateX(-50%);
+      padding: 1px 7px; border-radius: 999px; background: var(--gold); color: #1f1300;
+      font-size: 10px; font-weight: 900; white-space: nowrap;
+    }
+    .card.selectable { cursor: pointer; }
+    .card.selectable:hover { transform: translateY(-4px); box-shadow: 0 16px 30px -14px rgba(0, 0, 0, .8), inset 0 0 0 1px rgba(15, 23, 42, .08); }
+    .card.selected { transform: translateY(-10px); box-shadow: 0 0 0 3px var(--accent), 0 18px 36px -12px rgba(94, 234, 212, .55); }
+    .card.selected:hover { transform: translateY(-12px); }
+
+    .card-check {
+      position: absolute; top: -8px; right: -8px; width: 22px; height: 22px; border-radius: 999px;
+      background: var(--accent); color: var(--accent-ink); font-size: 11px; font-weight: 900;
+      display: none; place-items: center; font-family: var(--mono);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, .45); z-index: 2;
+    }
+    .card.selected .card-check { display: grid; }
+
+    .card.slot {
+      background: transparent; box-shadow: none; border: 1.5px dashed var(--line-2);
+      display: grid; place-items: center; color: var(--faint); font-size: 12px;
+    }
+    .card.slot::before { display: none; }
+
+    .card.mini { --card-w: 58px; --card-h: 76px; border-radius: 9px; }
+    .card.mini .card-top { padding: 6px 6px 0; font-size: 0; }
+    .card.mini .card-icon { width: 15px; height: 15px; font-size: 9px; }
+    .card.mini .card-face { font-size: 14px; }
+    .card.mini .card-face .big { font-size: 19px; }
+    .card.mini .card-face .frac { font-size: 12px; }
+    .card.mini .card-foot { display: none; }
+    .card.mini::before { height: 4px; }
+    .cards.mini-row { gap: 6px; }
+
+    @keyframes deal {
+      from { opacity: 0; transform: translateY(-20px) rotate(-5deg) scale(.94); }
+      to { opacity: 1; transform: none; }
+    }
+    .card.deal-in { animation: deal .4s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--i, 0) * 60ms); }
+    @media (prefers-reduced-motion: reduce) { .card.deal-in { animation: none; } * { transition: none !important; } }
+
+    /* ==========================================================
+       配置・ブロック線図・比較
+       ========================================================== */
+    .placement {
+      margin-top: 14px; padding: 12px 14px; border-radius: 12px;
+      background: rgba(251, 191, 36, .06); border: 1px solid rgba(251, 191, 36, .3); font-size: 13px;
+    }
+    .placement-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+    .placement-row > .lbl { min-width: 7.5em; color: #fde68a; font-weight: 700; }
+    .placement .formula { margin-top: 10px; font-family: var(--math); font-size: 15px; color: var(--text); overflow-wrap: anywhere; }
+    .hist-place { font-size: 12px; color: #fde68a; margin-top: 4px; }
+
+    .bd { display: block; width: 100%; max-width: 680px; height: auto; margin-top: 10px; }
+    .bd .blk { cursor: default; }
+    .bd .blk.tap { cursor: pointer; }
+    .bd-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 10px; }
+    .bd-pair .note { display: block; margin-top: 2px; }
+    .rules-bd { margin: 6px 0 2px; }
+    .rules-bd b { color: var(--text); font-size: 12px; }
+    @media (max-width: 720px) { .bd-pair { grid-template-columns: 1fr; } }
+
+    .compare { margin-top: 14px; padding: 14px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); min-width: 0; overflow: hidden; }
+    .compare h4 { margin: 0 0 8px; font-size: 14px; }
+    .compare .note { color: var(--muted); font-size: 12px; }
+    .compare-grid { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 14px; align-items: start; margin-top: 10px; }
+    .compare-grid > div { min-width: 0; }
+    .compare-table-wrap { overflow-x: auto; max-width: 100%; }
+    .compare table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .compare th, .compare td { padding: 4px 6px; border-bottom: 1px solid var(--line); text-align: left; }
+    .compare td.val { text-align: right; font-family: var(--mono); }
+    .compare .chart-box { height: 220px; margin-top: 10px; max-width: 100%; }
+    .splane { width: 100%; max-width: 100%; height: auto; display: block; }
+    .splane-legend { display: flex; gap: 12px; font-size: 12px; color: var(--muted); margin-top: 4px; flex-wrap: wrap; }
+    @media (max-width: 720px) { .compare-grid { grid-template-columns: minmax(0, 1fr); } }
+
+    .fail-reason { width: 100%; margin-top: 8px; font-size: 13px; line-height: 1.6; color: #fecaca; }
+    .fail-reason b { color: #fca5a5; }
+    .fail-list { margin: 10px 0 0; padding-left: 20px; font-size: 13px; line-height: 1.6; color: #fecaca; }
+
+    /* ==========================================================
+       操作パネル・ヒント・ポット・選択バー
+       ========================================================== */
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+
+    .control-panel {
+      border: 1px solid rgba(94, 234, 212, .25);
+      background: linear-gradient(180deg, rgba(94, 234, 212, .06), rgba(94, 234, 212, .015));
+      border-radius: 16px;
+      padding: 14px 16px;
+      margin-bottom: 18px;
+    }
+    .control-panel .panel-title { color: var(--accent); margin-bottom: 10px; }
+
+    .segmented {
+      display: inline-flex;
+      padding: 3px;
+      border-radius: 11px;
+      background: rgba(0, 0, 0, .25);
+      border: 1px solid var(--line);
+      flex-wrap: wrap;
+      gap: 2px;
+    }
+    .segmented label {
+      padding: 6px 12px;
+      font-size: 12.5px;
+      font-weight: 700;
+      border-radius: 8px;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .segmented input { display: none; }
+    .segmented input:checked + span { color: var(--text); }
+    .segmented label:has(input:checked) { background: var(--panel-2); color: var(--text); box-shadow: inset 0 0 0 1px var(--line-2); }
+
+    .diff-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    .diff-btn {
+      display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+      padding: 12px 14px; text-align: left;
+    }
+    .diff-btn small { font-size: 11px; font-weight: 600; opacity: .75; }
+    .diff-btn.active { border-color: var(--accent); background: rgba(94, 234, 212, .12); color: var(--text); }
+
+    .hint {
+      display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+      padding: 10px 14px; border-radius: 12px;
+      background: rgba(167, 139, 250, .08); border: 1px solid rgba(167, 139, 250, .3);
+      font-size: 13px; color: #c4b5fd; margin-top: 14px;
+    }
+    .hint b { color: #ede9fe; font-family: var(--mono); font-weight: 700; }
+    .hint-why { width: 100%; }
+    .hint-why summary { cursor: pointer; font-weight: 700; }
+    .hint-why ul { margin: 6px 0 0; padding-left: 20px; line-height: 1.6; color: #ddd6fe; }
+    .hint-warn { width: 100%; font-size: 12px; color: #fbbf24; margin-top: 4px; }
+
+    .ai-reveal {
+      margin: 12px 0; padding: 12px 14px; border-radius: 12px; font-size: 13px; line-height: 1.6;
+      background: rgba(52, 211, 153, .08); border: 1px solid rgba(52, 211, 153, .3);
+    }
+    .ai-reveal.lie { background: rgba(248, 113, 113, .08); border-color: rgba(248, 113, 113, .35); }
+    .ai-reveal .head { font-weight: 700; margin-bottom: 2px; }
+
+    .select-bar {
+      position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 20;
+      display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px;
+      padding: 10px 12px 10px 16px; border-radius: 16px;
+      background: rgba(16, 26, 46, .95); border: 1px solid var(--line-2);
+      box-shadow: 0 20px 50px -20px rgba(0, 0, 0, .9); backdrop-filter: blur(10px);
+      width: min(680px, calc(100% - 24px));
+    }
+    .select-bar button { white-space: nowrap; flex-shrink: 0; }
+    .pips { display: flex; gap: 5px; }
+    .pip { width: 10px; height: 10px; border-radius: 3px; background: var(--line-2); transition: background .2s; }
+    .pip.on { background: var(--accent); box-shadow: 0 0 10px rgba(94, 234, 212, .6); }
+    .select-bar .count { font-size: 13px; color: var(--muted); }
+    .select-bar .count b { color: var(--text); font-family: var(--mono); }
+    .select-bar .spacer { flex: 1; }
+
+    .pot-bar {
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+      padding: 12px 14px; border-radius: 14px;
+      background: linear-gradient(135deg, rgba(251, 191, 36, .10), rgba(94, 234, 212, .05));
+      border: 1px solid rgba(251, 191, 36, .32); margin-bottom: 16px; font-size: 13px;
+    }
+    .pot-stats { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+    .pot-stats b { color: var(--gold); font-family: var(--mono); font-size: 15px; }
+    .bet-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .bet-btn { background: rgba(251, 191, 36, .14); color: #fde68a; border: 1px solid rgba(251, 191, 36, .4); box-shadow: none; }
+    .bet-btn:hover { background: rgba(251, 191, 36, .24); }
+
+    .mode-banner {
+      padding: 12px 14px; border-radius: 14px; margin-bottom: 14px;
+      border: 1px solid var(--line-2); background: rgba(255, 255, 255, .03);
+    }
+    .mode-banner.easy { border-color: rgba(52, 211, 153, .45); background: linear-gradient(135deg, rgba(52, 211, 153, .11), rgba(52, 211, 153, .02)); }
+    .mode-banner.normal { border-color: rgba(251, 191, 36, .45); background: linear-gradient(135deg, rgba(251, 191, 36, .11), rgba(251, 191, 36, .02)); }
+    .mode-banner.hard { border-color: rgba(248, 113, 113, .45); background: linear-gradient(135deg, rgba(248, 113, 113, .11), rgba(248, 113, 113, .02)); }
+    .mode-banner-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+    .mode-banner-title { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 800; }
+    .mode-banner.easy .mode-banner-title { color: var(--ok); }
+    .mode-banner.normal .mode-banner-title { color: var(--gold); }
+    .mode-banner.hard .mode-banner-title { color: var(--danger); }
+    .mode-banner-formula {
+      font-family: var(--mono); font-size: 12px; color: var(--text);
+      padding: 3px 9px; border-radius: 8px; background: rgba(7, 13, 24, .65); border: 1px solid var(--line);
+    }
+    .mode-banner-desc { font-size: 12px; color: var(--muted); margin-top: 4px; }
+    .mode-banner .bd { margin-top: 10px; }
+
+    /* ==========================================================
+       結果発表・ランキング・グラフ
+       ========================================================== */
+    .winner {
+      position: relative; overflow: hidden; text-align: center;
+      padding: 20px 16px; border-radius: 18px;
+      background: radial-gradient(80% 120% at 50% 0%, rgba(251, 191, 36, .22), rgba(251, 191, 36, 0) 70%), rgba(255, 255, 255, .03);
+      border: 1px solid rgba(251, 191, 36, .35); margin-bottom: 14px;
+    }
+    .winner .trophy { font-size: 32px; line-height: 1; }
+    .winner .label { font-size: 11px; letter-spacing: .2em; color: var(--gold); font-weight: 800; margin-top: 6px; }
+    .winner .name { font-size: 24px; font-weight: 800; margin-top: 2px; }
+    .winner .sub { color: var(--muted); font-size: 13px; margin-top: 3px; }
+    .winner.none { border-color: var(--line-2); background: rgba(255, 255, 255, .03); }
+    .winner.none .label { color: var(--muted); }
+
+    .ranking { width: 100%; border-collapse: collapse; font-size: 14px; }
+    .ranking th { white-space: nowrap; text-align: left; font-size: 11px; letter-spacing: .1em; color: var(--muted); font-weight: 700; padding: 8px 10px; border-bottom: 1px solid var(--line-2); }
+    .ranking td { padding: 11px 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+    .ranking tr.win td { background: rgba(251, 191, 36, .06); }
+    .ranking .rank { width: 42px; font-family: var(--mono); font-weight: 800; color: var(--muted); }
+    .ranking tr.win .rank { color: var(--gold); }
+    .ranking .val { font-family: var(--mono); text-align: right; }
+    .ranking .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 8px; vertical-align: middle; }
+
+    .chart-box {
+      margin-top: 16px; padding: 12px; border-radius: 14px;
+      background: #070d18; border: 1px solid var(--line);
+      box-shadow: inset 0 0 40px rgba(94, 234, 212, .04);
+      height: 280px; position: relative;
+    }
+
+    /* ==========================================================
+       サイドバー（参加者・成績・履歴・ルール）
+       ========================================================== */
+    .players { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+    .player {
+      display: flex; align-items: center; gap: 10px; padding: 9px 10px;
+      border-radius: 12px; background: rgba(255, 255, 255, .025); border: 1px solid transparent;
+    }
+    .player.me { border-color: rgba(94, 234, 212, .3); background: rgba(94, 234, 212, .05); }
+    .player.eliminated { opacity: .55; }
+    .avatar {
+      flex: none; width: 34px; height: 34px; border-radius: 10px;
+      display: grid; place-items: center; font-weight: 800; font-size: 14px; color: #0b1220;
+    }
+    .player-main { min-width: 0; flex: 1; }
+    .player-name { font-weight: 700; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .player-tags { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 3px; }
+    .player-tags .badge { font-size: 10px; padding: 1px 7px; }
+
+    .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .stat-box {
+      padding: 10px 8px; border-radius: 12px; text-align: center;
+      background: rgba(255, 255, 255, .03); border: 1px solid var(--line);
+    }
+    .stat-box .num { font-size: 20px; font-weight: 800; color: var(--accent); display: block; }
+    .stat-box small { font-size: 11px; color: var(--muted); }
+
+    details.hist { border: 1px solid var(--line); border-radius: 12px; background: rgba(255, 255, 255, .02); }
+    details.hist + details.hist { margin-top: 8px; }
+    details.hist summary { list-style: none; cursor: pointer; padding: 10px 12px; display: flex; align-items: center; gap: 10px; font-size: 13px; }
+    details.hist summary::-webkit-details-marker { display: none; }
+    details.hist summary .r { font-family: var(--mono); color: var(--muted); font-size: 12px; flex: none; }
+    details.hist summary .w { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    details.hist summary .chev { color: var(--faint); transition: transform .2s; }
+    details.hist[open] summary .chev { transform: rotate(90deg); }
+    .hist-body { padding: 0 12px 12px; }
+    .hist-label { font-size: 11px; letter-spacing: .1em; color: var(--muted); font-weight: 700; margin: 10px 0 6px; }
+    .hist-player { padding-top: 10px; margin-top: 10px; border-top: 1px dashed var(--line); }
+    .hist-player-head { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; margin-bottom: 6px; flex-wrap: wrap; }
+
+    details.rules summary { cursor: pointer; font-weight: 700; font-size: 14px; list-style: none; display: flex; justify-content: space-between; }
+    details.rules summary::-webkit-details-marker { display: none; }
+    details.rules summary .lbl-close { display: none; }
+    details.rules[open] summary .lbl-open { display: none; }
+    details.rules[open] summary .lbl-close { display: inline; }
+    .rules-body { font-size: 13px; color: var(--muted); }
+    .rules-body ol { padding-left: 1.2em; margin: 10px 0 0; }
+    .rules-body li { margin-bottom: 6px; }
+    .rules-body b { color: var(--text); }
+    .legend { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 12px; }
+    .legend span { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+    .legend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+
+    /* ==========================================================
+       スタート画面（QRアクセス直後・1タップ開始）
+       ========================================================== */
+    .setup {
+      min-height: calc(100vh - 60px);
+      display: grid;
+      place-items: center;
+      padding: 12px 0;
+    }
+    .setup-card {
+      width: min(680px, 100%);
+      text-align: center;
+      padding: 30px 26px 26px;
+      border-radius: 24px;
+      background: rgba(16, 26, 46, .82);
+      border: 1px solid var(--line-2);
+      box-shadow: 0 30px 80px -30px rgba(0, 0, 0, .9);
+    }
+    .setup-cards { display: flex; justify-content: center; margin: 2px 0 18px; height: 108px; }
+    .setup-cards .card { --card-w: 74px; --card-h: 102px; margin: 0 -10px; }
+    .setup-cards .card .card-face { font-size: 18px; }
+    .setup-cards .card .card-face .big { font-size: 26px; }
+    .setup-cards .card .card-face .frac { font-size: 15px; }
+    .setup-cards .card .card-foot { display: none; }
+    .setup-cards .card:nth-child(1) { transform: rotate(-12deg) translateY(10px); }
+    .setup-cards .card:nth-child(2) { transform: rotate(-4deg); z-index: 1; }
+    .setup-cards .card:nth-child(3) { transform: rotate(4deg); z-index: 2; }
+    .setup-cards .card:nth-child(4) { transform: rotate(12deg) translateY(10px); z-index: 3; }
+
+    .setup h1 { font-size: 30px; }
+    .setup .tag { color: var(--accent); font-size: 12px; letter-spacing: .24em; font-weight: 800; margin-bottom: 4px; }
+    .setup .lead { color: var(--muted); font-size: 14px; margin: 8px 0 18px; }
+
+    .setup-diff { margin-bottom: 18px; }
+    .setup-diff-label { font-size: 12px; color: var(--muted); margin-bottom: 6px; font-weight: 700; }
+
+    .mode-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      text-align: left;
+      margin-bottom: 14px;
+    }
+    .mode-card {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 18px 16px;
+      border-radius: 16px;
+      background: rgba(255, 255, 255, .04);
+      border: 1.5px solid var(--line-2);
+      color: var(--text);
+      text-align: left;
+      white-space: normal;
+      box-shadow: none;
+    }
+    .mode-card:hover {
+      background: rgba(94, 234, 212, .08);
+      border-color: rgba(94, 234, 212, .55);
+      box-shadow: 0 12px 30px -16px rgba(94, 234, 212, .55);
+    }
+    .mode-card.battle:hover {
+      background: rgba(251, 191, 36, .08);
+      border-color: rgba(251, 191, 36, .55);
+      box-shadow: 0 12px 30px -16px rgba(251, 191, 36, .55);
+    }
+    .mode-card .mc-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 16px; font-weight: 800; }
+    .mode-card .mc-desc { font-size: 12.5px; color: var(--muted); font-weight: 500; line-height: 1.5; }
+    .mode-card .mc-cta { margin-top: 6px; font-size: 12.5px; font-weight: 800; color: var(--accent); }
+    .mode-card.battle .mc-cta { color: var(--gold); }
+
+    .paper-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: rgba(167, 139, 250, .08);
+      border: 1px dashed rgba(167, 139, 250, .4);
+      text-align: left;
+    }
+    .paper-strip .ps-text { font-size: 12.5px; color: #ddd6fe; flex: 1; min-width: 200px; }
+    .paper-strip .ps-text b { color: #f5f3ff; }
+
+    /* ==========================================================
+       スマホ対応
+       ========================================================== */
+    @media (max-width: 900px) {
+      .layout { grid-template-columns: minmax(0, 1fr); }
+    }
+    @media (max-width: 560px) {
+      :root { --card-w: 72px; --card-h: 102px; }
+      .wrap { padding: 12px 10px 145px; }
+      .table { padding: 14px; border-radius: 18px; }
+      .cards { gap: 7px; }
+      .card-face { font-size: 17px; }
+      .card-face .big { font-size: 24px; }
+      .card-face .frac { font-size: 14px; }
+      .card-foot { display: none; }
+      .stepper { gap: 4px; }
+      .step { font-size: 10.5px; padding: 6px 2px 9px; }
+      .diff-grid { grid-template-columns: minmax(0, 1fr); }
+      .mode-grid { grid-template-columns: 1fr; }
+      .brand h1 { font-size: 17px; }
+      .setup-card { padding: 22px 16px; }
+      .setup h1 { font-size: 24px; }
+      .select-bar { padding: 8px 10px 8px 12px; gap: 6px; }
+      .select-bar .pips { display: none; }
+      .select-bar .count { font-size: 11px; }
+      .select-bar button { font-size: 12px; padding: 8px 11px; }
+      .chart-box { height: 230px; }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="wrap">
+    <!-- スタート画面 -->
+    <div id="setup" class="setup">
+      <div class="setup-card">
+        <div class="setup-cards" id="setupCards"></div>
+        <div class="tag">CONVERGENCE BATTLE · SOLO DEMO</div>
+        <h1>収束バトル</h1>
+        <p class="lead">
+          伝達関数のカードを5枚組み合わせて、ステップ応答の最終値を <b style="color:var(--text)">1</b> に速く正確に収束させろ。<br>
+          <span style="font-size:12.5px">ブラウザだけで動作（インストール・通信待ち不要）</span>
+        </p>
+
+        <div class="setup-diff">
+          <div class="setup-diff-label">難易度を選ぶ（開始後もいつでも変更できます）</div>
+          <div class="segmented" role="radiogroup" aria-label="難易度">
+            <label><input type="radio" name="setupDiff" value="easy" checked onchange="setupDiff=this.value"><span>🟢 初級（直列）</span></label>
+            <label><input type="radio" name="setupDiff" value="normal" onchange="setupDiff=this.value"><span>🟡 中級（並列）</span></label>
+            <label><input type="radio" name="setupDiff" value="hard" onchange="setupDiff=this.value"><span>🔴 上級（フィードバック）</span></label>
+          </div>
+        </div>
+
+        <div class="mode-grid">
+          <button class="mode-card" onclick="launchApp('practice')">
+            <div class="mc-head">
+              <span>🎮 かんたん体験</span>
+              <span class="badge accent">CPUなし</span>
+            </div>
+            <div class="mc-desc">
+              まずはゲーム性を掴むモード。秘密ベットなしですぐカード5枚を選び、<b>ステップ応答・最善手・フェイクアシスト</b>を体験できます。
+            </div>
+            <div class="mc-cta">このモードですぐ始める →</div>
+          </button>
+
+          <button class="mode-card battle" onclick="launchApp('battle')">
+            <div class="mc-head">
+              <span>⚔️ CPU対戦</span>
+              <span class="badge gold">秘密ベットあり</span>
+            </div>
+            <div class="mc-desc">
+              論文の完全ルールを1人で体験！CPU 2体と<b>秘密ベット・コール／フォールド・チップ精算</b>で駆け引きしながら勝負します。
+            </div>
+            <div class="mc-cta">CPU対戦を始める →</div>
+          </button>
+        </div>
+
+        <div class="paper-strip">
+          <div class="ps-text">
+            <b>📄 学会発表・論文の例題（図1・図3）を体験</b><br>
+            論文で紹介した「見かけ上 G(0)=1 に見える不安定極の罠（フェイクアシスト）」をそのまま体験できます。
+          </div>
+          <button class="gold-btn small" onclick="launchPaperExample()">例題をプレイ →</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ゲーム画面 -->
+    <div id="game" style="display:none;"></div>
+  </div>
+
+  <script src="./lib/chart.umd.js"></script>
+  <script src="./js/engine.js"></script>
+  <script src="./js/game.js"></script>
+  <script>
+    /* ====================================================================
+       【ステップ応答シミュレーション＆Chart.jsグラフ描画】
+       ==================================================================== */
+    function polyMulLow(a, b) {
+      const r = new Array(a.length + b.length - 1).fill(0);
+      for (let i = 0; i < a.length; i++) {
+        for (let j = 0; j < b.length; j++) r[i + j] += a[i] * b[j];
+      }
+      return r;
+    }
+
+    function buildPolyLow(factors) {
+      let poly = [1];
+      (factors || []).forEach(f => { poly = polyMulLow(poly, [f[1], f[0]]); });
+      return poly;
+    }
+
+    function buildStateSpace(remainingNum, remainingDen, Ktotal) {
+      const denPoly = buildPolyLow(remainingDen);
+      const numPoly = buildPolyLow(remainingNum).map(c => c * Ktotal);
+      return stateSpaceFromPoly(numPoly, denPoly);
+    }
+
+    function stateSpaceFromPoly(numPoly, denPoly) {
+      const n = denPoly.length - 1;
+      if (n === 0) return { n: 0, staticValue: numPoly[0] / denPoly[0] };
+      const lead = denPoly[n];
+      const d = denPoly.map(c => c / lead);
+      const nu = numPoly.map(c => c / lead);
+      let Dfeed = 0;
+      let rem = nu.slice();
+      if (rem.length - 1 === n) {
+        Dfeed = rem[n] / d[n];
+        const sub = d.map(c => c * Dfeed);
+        rem = rem.map((c, i) => c - (sub[i] || 0)).slice(0, n);
+      }
+      while (rem.length < n) rem.push(0);
+      const A = [];
+      for (let i = 0; i < n; i++) {
+        const row = new Array(n).fill(0);
+        if (i < n - 1) row[i + 1] = 1;
+        else for (let j = 0; j < n; j++) row[j] = -d[j];
+        A.push(row);
+      }
+      const B = new Array(n).fill(0);
+      B[n - 1] = 1;
+      return { n, A, B, C: rem.slice(0, n), Dfeed };
+    }
+
+    function matMul(A, B) {
+      const m = A.length;
+      const C = Array.from({ length: m }, () => new Array(m).fill(0));
+      for (let i = 0; i < m; i++) {
+        for (let k = 0; k < m; k++) {
+          const aik = A[i][k];
+          if (aik === 0) continue;
+          for (let j = 0; j < m; j++) C[i][j] += aik * B[k][j];
+        }
+      }
+      return C;
+    }
+
+    function matExpm(M) {
+      const m = M.length;
+      let norm = 0;
+      for (let i = 0; i < m; i++) {
+        let row = 0;
+        for (let j = 0; j < m; j++) row += Math.abs(M[i][j]);
+        if (row > norm) norm = row;
+      }
+      const s = norm <= 0.25 ? 0 : Math.ceil(Math.log2(norm / 0.25));
+      const inv = Math.pow(2, -s);
+      const X = M.map(r => r.map(v => v * inv));
+      let E = Array.from({ length: m }, (_, i) => Array.from({ length: m }, (__, j) => (i === j ? 1 : 0)));
+      let term = E.map(r => r.slice());
+      for (let k = 1; k <= 18; k++) {
+        term = matMul(term, X).map(r => r.map(v => v / k));
+        for (let i = 0; i < m; i++) for (let j = 0; j < m; j++) E[i][j] += term[i][j];
+      }
+      for (let i = 0; i < s; i++) E = matMul(E, E);
+      return E;
+    }
+
+    function simulateExact(ss, sampleTimes, steps) {
+      const tMax = sampleTimes[sampleTimes.length - 1];
+      if (ss.n === 0) return sampleTimes.map(() => ss.staticValue);
+      const { n, A, B, C, Dfeed } = ss;
+      const dt = tMax / steps;
+      const M = Array.from({ length: n + 1 }, () => new Array(n + 1).fill(0));
+      for (let i = 0; i < n; i++) {
+        for (let j = 0; j < n; j++) M[i][j] = A[i][j] * dt;
+        M[i][n] = B[i] * dt;
+      }
+      const E = matExpm(M);
+      const outputOf = x => {
+        let y = Dfeed;
+        for (let i = 0; i < n; i++) y += C[i] * x[i];
+        return y;
+      };
+      let x = new Array(n).fill(0);
+      const dense = [outputOf(x)], times = [0];
+      for (let k = 1; k <= steps; k++) {
+        const nx = new Array(n).fill(0);
+        for (let i = 0; i < n; i++) {
+          let v = E[i][n];
+          for (let j = 0; j < n; j++) v += E[i][j] * x[j];
+          nx[i] = v;
+        }
+        x = nx;
+        dense.push(outputOf(x));
+        times.push(k * dt);
+      }
+      return sampleTimes.map(t => {
+        const idx = Math.min(steps, Math.floor(t / dt));
+        if (idx >= steps) return dense[idx];
+        const frac = (t - times[idx]) / (times[idx + 1] - times[idx] || 1);
+        return dense[idx] + (dense[idx + 1] - dense[idx]) * frac;
+      });
+    }
+
+    let compareChart = null;
+    let resultsChart = null;
+    let chartRound = null;
+    const PLAYER_COLORS = ['#5eead4', '#fbbf24', '#a78bfa', '#f87171', '#60a5fa'];
+
+    function isNonSimulatable(r) {
+      if (!r || r.status === 'IMPROPER' || r.status === 'ILL_POSED') return true;
+      return Boolean(r.hidden_only_unstable ?? r.internal_unstable);
+    }
+
+    function responseOf(r, sampleTimes, steps) {
+      if (isNonSimulatable(r)) return new Array(steps + 1).fill(null);
+      const ss = r.den_poly ? stateSpaceFromPoly(r.num_poly, r.den_poly)
+        : buildStateSpace(r.remaining_num, r.remaining_den, r.k_total);
+      return simulateExact(ss, sampleTimes, steps);
+    }
+
+    function drawCompareChart(s) {
+      const canvas = document.getElementById('compareCanvas');
+      if (!canvas || typeof Chart === 'undefined') return;
+      const mine = s.my_result, best = s.my_best;
+      const ts = [mine, best].filter(r => r && r.status === 'OK').map(r => Number(settlingOf(r)) || 0);
+      const tMax = Math.min(40, Math.max(6, Math.ceil(Math.max(0, ...ts) * 1.4))), steps = 160;
+      const labels = [], sampleTimes = [];
+      for (let i = 0; i <= steps; i++) {
+        const t = tMax * i / steps;
+        labels.push(t.toFixed(1));
+        sampleTimes.push(t);
+      }
+      const line = (label, data, color, dash) => ({
+        label, data, borderColor: color, backgroundColor: color, borderWidth: 2.5,
+        borderDash: dash || [], tension: 0.15, pointRadius: 0, pointHoverRadius: 3,
+      });
+      const mineSuffix = mine && mine.status === 'DIVERGE' ? '（発散）'
+        : mine && mine.status === 'MARGINAL' ? '（持続振動）' : '';
+      const mineDash = mine && (mine.status === 'DIVERGE' || mine.status === 'MARGINAL') ? [6, 5] : [];
+      const datasets = [
+        line('あなた' + mineSuffix, responseOf(mine, sampleTimes, steps), '#5eead4', mineDash),
+        line('最善手', responseOf(best, sampleTimes, steps), '#fbbf24'),
+        line('目標 y = 1', new Array(steps + 1).fill(1), 'rgba(255,255,255,0.45)', [4, 6]),
+      ];
+      const vals = [mine, best].filter(r => r && r.status === 'OK').map(r => r.value);
+      const absMax = Math.max(1, ...vals.map(v => Math.abs(v)));
+      const tick = '#6b7f9e', grid = 'rgba(94, 234, 212, 0.08)';
+      if (compareChart) compareChart.destroy();
+      compareChart = new Chart(canvas.getContext('2d'), {
+        type: 'line',
+        data: { labels, datasets },
+        options: {
+          responsive: true, maintainAspectRatio: false, animation: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: { legend: { labels: { color: '#c7d2e3', usePointStyle: true, pointStyle: 'line', boxWidth: 22 } } },
+          scales: {
+            x: { title: { display: true, text: '時間 t [s]', color: tick }, ticks: { color: tick, maxTicksLimit: 7, maxRotation: 0 }, grid: { color: grid } },
+            y: { min: Math.min(0, ...vals) - absMax * 0.15, max: Math.max(1.6, absMax * 1.35), ticks: { color: tick }, grid: { color: grid } },
+          },
+        },
+      });
+    }
+
+    function drawResultsChart(players, round) {
+      const canvas = document.getElementById('resultsCanvas');
+      if (!canvas || typeof Chart === 'undefined') return;
+      const tauSum = r => r.den_poly ? (r.settling || 0) / 3
+        : (r.remaining_den || []).reduce((acc, f) => acc + Math.abs(f[0] / f[1]), 0);
+      const slowest = Math.max(0, ...players.map(p => p.public_result && p.public_result.status === 'OK' ? tauSum(p.public_result) : 0));
+      const tMax = Math.min(40, Math.max(8, Math.ceil(slowest * 5))), steps = 160;
+      const labels = [], sampleTimes = [];
+      for (let i = 0; i <= steps; i++) {
+        const t = tMax * i / steps;
+        labels.push(t.toFixed(1));
+        sampleTimes.push(t);
+      }
+      const noGraphNames = [];
+      const datasets = players.map((p, idx) => {
+        const r = p.public_result;
+        if (!r || p.folded) return null;
+        let series;
+        if (isNonSimulatable(r)) {
+          noGraphNames.push(p.name);
+          series = new Array(steps + 1).fill(null);
+        } else {
+          const ss = r.den_poly ? stateSpaceFromPoly(r.num_poly, r.den_poly)
+            : buildStateSpace(r.remaining_num, r.remaining_den, r.k_total);
+          series = simulateExact(ss, sampleTimes, steps);
+        }
+        const dashed = r.status === 'DIVERGE' || r.status === 'MARGINAL';
+        const suffix = r.status === 'DIVERGE' ? '（発散）' : r.status === 'MARGINAL' ? '（持続振動）' : '';
+        const color = PLAYER_COLORS[idx % PLAYER_COLORS.length];
+        return {
+          label: p.name + suffix, data: series, borderColor: color, backgroundColor: color,
+          borderWidth: 2.5, borderDash: dashed ? [6, 5] : [], tension: 0.15, pointRadius: 0, pointHoverRadius: 4,
+        };
+      }).filter(Boolean);
+
+      datasets.push({
+        label: '目標 y = 1', data: new Array(steps + 1).fill(1),
+        borderColor: 'rgba(255,255,255,0.45)', backgroundColor: 'rgba(255,255,255,0.45)',
+        borderWidth: 1.2, borderDash: [4, 6], pointRadius: 0, pointHoverRadius: 0,
+      });
+
+      const okValues = players.filter(p => p.public_result && p.public_result.status === 'OK').map(p => p.public_result.value);
+      let yMax = 2, yMin = 0;
+      if (okValues.length) {
+        const absMax = Math.max(...okValues.map(v => Math.abs(v)), 1);
+        yMax = Math.max(1.6, absMax * 1.35);
+        yMin = Math.min(0, ...okValues) - absMax * 0.15;
+      }
+
+      const noteEl = document.getElementById('improperNote');
+      if (noteEl) {
+        if (noGraphNames.length) {
+          noteEl.style.display = 'flex';
+          noteEl.textContent = 'ステップ応答のグラフなし（インプロパー・非良設定・内部不安定）: ' + noGraphNames.join('、');
+        } else {
+          noteEl.style.display = 'none';
+        }
+      }
+
+      const grid = 'rgba(94, 234, 212, 0.08)', tick = '#6b7f9e';
+      if (resultsChart) resultsChart.destroy();
+      resultsChart = new Chart(canvas.getContext('2d'), {
+        type: 'line',
+        data: { labels, datasets },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          animation: chartRound === round ? false : { duration: 900, easing: 'easeOutQuart' },
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { labels: { color: '#c7d2e3', usePointStyle: true, pointStyle: 'line', boxWidth: 26, font: { weight: '600' } } },
+            tooltip: {
+              backgroundColor: 'rgba(11,18,32,0.95)', borderColor: 'rgba(255,255,255,0.15)', borderWidth: 1,
+              titleColor: '#e6edf6', bodyColor: '#c7d2e3',
+              callbacks: {
+                title: items => `t = ${items[0].label} s`,
+                label: item => item.raw == null ? null : ` ${item.dataset.label}: ${Number(item.raw).toFixed(3)}`,
+              },
+            },
+          },
+          scales: {
+            x: { title: { display: true, text: '時間 t [s]', color: tick }, ticks: { color: tick, maxTicksLimit: window.innerWidth < 560 ? 5 : 11, maxRotation: 0 }, grid: { color: grid } },
+            y: { title: { display: true, text: 'ステップ応答 y(t)', color: tick }, min: yMin, max: yMax, ticks: { color: tick }, grid: { color: grid } },
+          },
+        },
+      });
+      chartRound = round;
+    }
+  </script>
+
+  <script>
+    /* ====================================================================
+       【ローカルゲーム管理・UI描画】
+       ==================================================================== */
+    const room = new CBGame.LocalRoom();
+    let setupDiff = 'easy';
+    let latestState = null;
+    let mySelected = [];
+    let mySpecial = [];
+    let seenCards = new Set();
+    let renderedKeys = new Set();
+    const histOpen = new Set();
+
+    const TOPO = {
+      series: { label: '1ブロック（積）', slot: '', tag: '', need: 0 },
+      parallel: { label: '1ブロック（積＋和）', slot: '和の項', tag: '和', need: 2 },
+      feedback: { label: 'フィードバック', slot: 'フィードバック H', tag: 'H', need: 1 },
+    };
+    const DIFF_TOPO = { easy: 'series', normal: 'parallel', hard: 'feedback' };
+    const topoOf = s => TOPO[s.topology || DIFF_TOPO[s.difficulty]] || TOPO.series;
+    const DIFF_META = {
+      easy: {
+        cls: 'easy', badge: 'ok', icon: '🟢', title: '初級 · 1ブロック（積）',
+        formula: 'G(s) = A · B · C · D · E',
+        desc: '5枚の因子から1つの伝達関数ブロック G(s) を構成します',
+        main: ['A', 'B', 'C', 'D', 'E'], side: [],
+      },
+      normal: {
+        cls: 'normal', badge: 'gold', icon: '🟡', title: '中級 · 1ブロック（積＋和）',
+        formula: 'G(s) = A · B · E · (C + D)',
+        desc: '5枚のうち 2枚 を「和の項 (C + D)」に置き、1つのブロック G(s) を構成します',
+        main: ['A', 'B', 'E'], side: ['C', 'D'],
+      },
+      hard: {
+        cls: 'hard', badge: 'danger', icon: '🔴', title: '上級 · 2ブロック（フィードバック）',
+        formula: 'G(s) = F(s) / (1 + F(s)·H(s))',
+        desc: '4枚で前向きブロック F(s)、1枚でフィードバックブロック H(s) を構成して負帰還結合します',
+        main: ['A', 'B', 'C', 'D'], side: ['H'],
+      },
+    };
+    const diffMetaOf = s => DIFF_META[s.difficulty] || DIFF_META.easy;
+
+    const KIND = {
+      gain: { name: 'ゲイン', icon: 'K', foot: '定数ゲイン（次数 0）' },
+      curse: { name: '呪い', icon: '−', foot: '定数ゲイン −1' },
+      pole: { name: '極', icon: '×', foot: '安定極（分母＋1次）' },
+      zero: { name: '零点', icon: '○', foot: '安定零点（分子＋1次）' },
+      mine: { name: '地雷', icon: '⚠', foot: '不安定極 s=+1（分母＋1次）' },
+      disarm: { name: '相殺', icon: '○', foot: '右半面零点 s=+1（同ブロック内のみ相殺）' },
+    };
+
+    const GOAL_BAND = 0.05;
+    const settlingOf = r => (r.settling ?? r.tau_eff ?? 0);
+
+    function esc(v) {
+      return String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+    }
+
+    function frac(a, b) { return `<span class="frac"><span>${a}</span><span>${b}</span></span>`; }
+
+    function polyHtml(t) {
+      return t.replace(/s/g, '<i>s</i>').replace(/\+/g, '<span class="op">+</span>').replace(/-/g, '<span class="op">−</span>');
+    }
+
+    function cardFace(c) {
+      const raw = String(c.label).replace(/呪い|地雷|解除|相殺/g, '').replace(/[\[\]\s]/g, '');
+      if (!/^[0-9.s+\-\/()]+$/.test(raw)) return `<span>${esc(c.label)}</span>`;
+      if (c.kind === 'gain' || c.kind === 'curse') {
+        const v = raw.startsWith('-') ? '−' + raw.slice(1) : raw;
+        const body = v.includes('/') ? frac(...v.split('/')) : v;
+        return `<span class="big"><span class="times">×</span>${body}</span>`;
+      }
+      const m = raw.match(/^1\/\((.+)\)$/);
+      if (m) return frac('1', polyHtml(m[1]));
+      return polyHtml(raw);
+    }
+
+    function cardHtml(c, opt = {}) {
+      const k = KIND[c.kind] || { name: c.kind, icon: '?', foot: '' };
+      const id = Number(c.id);
+      const cls = ['card', 'k-' + esc(c.kind)];
+      const order = mySelected.indexOf(id);
+      if (opt.selectable) cls.push('selectable');
+      if (opt.selectable && order >= 0) cls.push('selected');
+      if (opt.mini) cls.push('mini');
+      if (opt.culprit) cls.push('culprit');
+      const special = opt.special || (opt.selectable && mySpecial.includes(id));
+      if (special) cls.push('special');
+      if (opt.zone && latestState) {
+        const key = `${latestState.round}:${opt.zone}:${id}`;
+        if (!seenCards.has(key)) cls.push('deal-in');
+        renderedKeys.add(key);
+      }
+      const click = opt.onclick ? `onclick="${opt.onclick}"` : opt.selectable ? `onclick="toggleCard(${id})"` : '';
+      return `<div class="${cls.join(' ')}" style="--i:${opt.i || 0}" ${click} title="${esc(k.name)}: ${esc(c.label)}">
+        <div class="card-top"><span>${esc(k.name)}</span><span class="card-icon">${k.icon}</span></div>
+        <div class="card-face"><span>${cardFace(c)}</span></div>
+        <div class="card-foot">${esc(k.foot)}</div>
+        <div class="card-check">${order >= 0 ? order + 1 : ''}</div>
+        ${special && opt.tag ? `<div class="card-tag">${esc(opt.tag)}</div>` : ''}
+      </div>`;
+    }
+
+    function cardSlot(text = '') { return `<div class="card slot">${esc(text)}</div>`; }
+
+    // スタート画面の飾りカード
+    document.getElementById('setupCards').innerHTML = [
+      { id: -1, label: '[ 2 ]', kind: 'gain' },
+      { id: -2, label: '1/(2s+1)', kind: 'pole' },
+      { id: -3, label: 's-1 相殺', kind: 'disarm' },
+      { id: -4, label: '[ 0.5 ]', kind: 'gain' },
+    ].map(c => cardHtml(c)).join('');
+
+    function avatarColor(id) {
+      if (id === 'me') return '#5eead4';
+      if (id === 'cpu-a') return '#fbbf24';
+      if (id === 'cpu-b') return '#a78bfa';
+      return '#60a5fa';
+    }
+
+    function statusBadge(r, folded = false) {
+      if (folded) return '<span class="badge">🏳️ 降り</span>';
+      if (!r) return '<span class="badge">棄権</span>';
+      if (r.status === 'OK') {
+        const inBand = Math.round(Math.abs(r.value - 1) * 1e9) / 1e9 <= GOAL_BAND;
+        const main = inBand ? '<span class="badge ok">収束（合格圏）</span>' : '<span class="badge ok">収束</span>';
+        const fb = r.fb_stabilized ? ' <span class="badge accent" title="開ループ不安定極を負帰還で安定化">🎯 FB安定化</span>' : '';
+        return main + fb;
+      }
+      if (r.status === 'MARGINAL') return '<span class="badge gold">限界安定</span>';
+      if (r.status === 'ILL_POSED') return '<span class="badge danger">非良設定</span>';
+      return r.status === 'DIVERGE' ? '<span class="badge danger">発散</span>' : '<span class="badge danger">インプロパー</span>';
+    }
+
+    function fmtVal(r) { return r && r.status === 'OK' ? Number(r.value).toFixed(4) : '—'; }
+    function sameSet(a, b) { return a.length === b.length && a.every(x => b.includes(x)); }
+    function myCards(s) { return (s.my_hole || []).concat(s.board || []); }
+    function hintWhyKey(s) { return 'hint-why-' + s.round; }
+
+    function syncAndRender(scrollTop = false) {
+      const next = room.getView();
+      if ((latestState && next.round !== latestState.round) || next.phase !== 'select') {
+        mySelected = [];
+        mySpecial = [];
+      }
+      if (latestState && next.round < latestState.round) {
+        histOpen.clear();
+        seenCards = new Set();
+      }
+      latestState = next;
+      render();
+      if (scrollTop) window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    /* ---------------- スタート＆操作 ---------------- */
+    function launchApp(mode, opts = {}) {
+      document.getElementById('setup').style.display = 'none';
+      document.getElementById('game').style.display = 'block';
+      room.configure({ mode, difficulty: opts.difficulty || setupDiff });
+      room.startRound({ difficulty: opts.difficulty || setupDiff, paperExample: Boolean(opts.paperExample) });
+      syncAndRender(true);
+    }
+
+    function launchPaperExample() {
+      launchApp('practice', { difficulty: 'easy', paperExample: true });
+    }
+
+    function goTitle() {
+      document.getElementById('game').style.display = 'none';
+      document.getElementById('setup').style.display = 'grid';
+    }
+
+    function switchMode(newMode) {
+      if (room.mode === newMode) return;
+      room.configure({ mode: newMode });
+      room.startRound();
+      syncAndRender(true);
+    }
+
+    function changeCpuCount(n) {
+      room.configure({ cpuCount: Number(n) });
+      room.startRound();
+      syncAndRender(true);
+    }
+
+    function changeAiMode(val) {
+      room.configure({ ai_mode: val });
+      syncAndRender();
+    }
+
+    function changeLieRate(val) {
+      room.configure({ lie_rate: val === 'default' ? 'default' : Number(val) / 100 });
+      syncAndRender();
+    }
+
+    function changeMaxRounds(val) {
+      room.configure({ max_rounds: Number(val) });
+      syncAndRender();
+    }
+
+    function startNextRound(difficulty, paperExample = false) {
+      room.startRound({ difficulty: difficulty || room.difficulty, paperExample });
+      syncAndRender(true);
+    }
+
+    function resetAndStart() {
+      room.resetMatch();
+      room.startRound();
+      syncAndRender(true);
+    }
+
+    function placeBet(amount) {
+      room.placeBet(amount);
+      syncAndRender();
+    }
+
+    function foldRound() {
+      const bet = (latestState && latestState.me && latestState.me.bet) || 0;
+      if (confirm(`このラウンドを降りますか？（賭け済みの ${bet} 🪙 はポットに残ります）`)) {
+        room.fold();
+        syncAndRender(true);
+      }
+    }
+
+    function autoFillSpecial() {
+      if (!latestState) return;
+      const need = topoOf(latestState).need;
+      if (!need) { mySpecial = []; return; }
+      mySpecial = mySpecial.filter(id => mySelected.includes(id)).slice(0, need);
+      const maxMain = 5 - need;
+      while (mySelected.length - mySpecial.length > maxMain && mySpecial.length < need) {
+        const candidate = [...mySelected].reverse().find(id => !mySpecial.includes(id));
+        if (candidate === undefined) break;
+        mySpecial.push(candidate);
+      }
+    }
+
+    function toggleCard(id) {
+      id = Number(id);
+      const idx = mySelected.indexOf(id);
+      if (idx >= 0) {
+        mySelected.splice(idx, 1);
+        mySpecial = mySpecial.filter(x => x !== id);
+      } else if (mySelected.length < 5) {
+        mySelected.push(id);
+      }
+      autoFillSpecial();
+      render();
+    }
+
+    function toggleSpecial(id) {
+      id = Number(id);
+      if (!latestState || !mySelected.includes(id)) return;
+      const need = topoOf(latestState).need;
+      if (mySpecial.includes(id)) mySpecial = mySpecial.filter(x => x !== id);
+      else {
+        mySpecial.push(id);
+        if (mySpecial.length > need) mySpecial.shift();
+      }
+      render();
+    }
+
+    function confirmSelection() {
+      if (room.confirm(mySelected, mySpecial)) {
+        syncAndRender(true);
+      }
+    }
+
+    function onToggle(el, key) {
+      if (el.open && !histOpen.has(key) && key.startsWith('hint-why')) {
+        room.markViewedAi();
+      }
+      if (el.open) histOpen.add(key); else histOpen.delete(key);
+    }
+
+    /* ---------------- 画面描画 ---------------- */
+    function render() {
+      const s = latestState;
+      if (!s) return;
+      renderedKeys = new Set();
+
+      document.getElementById('game').innerHTML = `
+        ${topbarHtml(s)}
+        ${stepperHtml(s)}
+        <div class="layout">
+          <main>
+            ${s.phase === 'results' ? nextControlHtml(s) : ''}
+            ${resultsHtml(s)}
+            ${tableHtml(s)}
+          </main>
+          <aside>
+            ${sideStatusHtml(s)}
+            ${settingsPanelHtml(s)}
+            ${rulesHtml()}
+            ${historyHtml(s)}
+          </aside>
+        </div>
+        ${selectBarHtml(s)}`;
+
+      seenCards = new Set([...seenCards, ...renderedKeys]);
+
+      if (s.phase === 'results') {
+        if (s.mode === 'battle') drawResultsChart(s.players.filter(p => p.in_round), s.round);
+        drawCompareChart(s);
+      }
+    }
+
+    function miniWaveSvg() {
+      return `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M2 20 C6 20 6 5 11 5 C15 5 14 9 17 8 C19 7.5 20 8 22 8" stroke="#5eead4" stroke-width="2.2" stroke-linecap="round"/>
+        <path d="M2 8 H22" stroke="#5eead4" stroke-opacity=".35" stroke-width="1" stroke-dasharray="2 2.5"/>
+      </svg>`;
+    }
+
+    function topbarHtml(s) {
+      const modeBadge = s.mode === 'practice'
+        ? '<span class="badge accent">🎮 かんたん体験（CPUなし）</span>'
+        : `<span class="badge gold">⚔️ CPU対戦（${s.cpuCount}体）</span>`;
+      return `
+        <header class="topbar">
+          <div class="brand" onclick="goTitle()" title="スタート画面に戻る">
+            <div class="logo">${miniWaveSvg()}</div>
+            <div><small>Convergence Battle · Solo</small><h1>収束バトル</h1></div>
+          </div>
+          <div class="meta">
+            ${modeBadge}
+            <span class="badge accent">R<span class="num">${esc(s.round)}${s.max_rounds ? `/${esc(s.max_rounds)}` : ''}</span></span>
+            <span class="badge ${diffMetaOf(s).badge}">${diffMetaOf(s).icon} ${esc(diffMetaOf(s).title)}</span>
+            <span class="badge">${s.ai_mode === 'off' ? '🚫 AI案なし' : s.ai_mode === 'fake' ? `🤥 AI案（嘘 ${Math.round((s.ai_lie_rate || 0) * 100)}%）` : '😇 AI案（正直）'}</span>
+            ${s.mode === 'battle' && s.pot > 0 ? `<span class="badge gold">🪙 ポット <span class="num">${s.pot}</span></span>` : ''}
+            <button class="ghost small" onclick="switchMode('${s.mode === 'practice' ? 'battle' : 'practice'}')">
+              ${s.mode === 'practice' ? '⚔️ CPU対戦へ' : '🎮 CPUなしへ'}
+            </button>
+            <button class="ghost small" onclick="goTitle()">トップへ</button>
+          </div>
+        </header>`;
+    }
+
+    function stepperHtml(s) {
+      const steps = s.mode === 'practice'
+        ? ['1. カード選択 ＆ 検算', '2. 結果 ＆ 最善手比較']
+        : ['1. 配布 ＆ 秘密ベット', '2. カード選択 ＆ コール', '3. 結果 ＆ チップ精算'];
+      const now = s.mode === 'practice'
+        ? (s.phase === 'results' ? 1 : 0)
+        : (s.phase === 'board' ? 0 : s.phase === 'select' ? 1 : 2);
+      return `<nav class="stepper" style="grid-template-columns:repeat(${steps.length},1fr)">
+        ${steps.map((name, i) => `<div class="step ${i < now ? 'done' : i === now ? 'now' : ''}">${name}</div>`).join('')}
+      </nav>`;
+    }
+
+    function nextControlHtml(s) {
+      if (s.match_over) {
+        return `<section class="control-panel">
+          <div class="panel-title"><span>🏁 マッチ終了</span></div>
+          <div class="actions">
+            <button onclick="resetAndStart()">🔄 新しいマッチを始める（チップ100🪙にリセット）</button>
+            <button class="ghost" onclick="switchMode('practice')">🎮 かんたん体験（CPUなし）へ</button>
+          </div>
+        </section>`;
+      }
+      return `<section class="control-panel">
+        <div class="panel-title"><span>▶ 次のラウンド</span><span class="note">難易度を選んでそのまま次へ進めます</span></div>
+        <div class="diff-grid">
+          <button class="diff-btn ${s.difficulty === 'easy' ? 'active' : ''} ghost" onclick="startNextRound('easy')">
+            🟢 初級で次へ<small>1ブロック（積）</small>
+          </button>
+          <button class="diff-btn ${s.difficulty === 'normal' ? 'active' : ''} ghost" onclick="startNextRound('normal')">
+            🟡 中級で次へ<small>1ブロック（積＋和）</small>
+          </button>
+          <button class="diff-btn ${s.difficulty === 'hard' ? 'active' : ''} ghost" onclick="startNextRound('hard')">
+            🔴 上級で次へ<small>2ブロック（フィードバック）</small>
+          </button>
+        </div>
+        <div class="actions" style="margin-top:10px">
+          <button class="gold-btn small" onclick="startNextRound('easy', true)">📄 論文の例題（図1・図3）をプレイ</button>
+          ${s.mode === 'practice'
+            ? `<button class="ghost small" onclick="switchMode('battle')">⚔️ CPU対戦（秘密ベットあり）も試す</button>`
+            : `<button class="ghost small" onclick="resetAndStart()">🔄 チップ・履歴をリセット</button>`}
+        </div>
+      </section>`;
+    }
+
+    function resultsHtml(s) {
+      if (s.phase !== 'results') return '';
+      const parts = s.players.filter(p => p.in_round);
+      const last = s.history.length ? s.history[s.history.length - 1] : null;
+      const h = last && last.round === s.round ? last : null;
+
+      let banner;
+      if (h && h.winner_ids && h.winner_ids.length) {
+        const label = s.mode === 'practice'
+          ? 'RESULT'
+          : (h.winner_ids.length > 1 ? 'DRAW · 引き分け' : 'WINNER');
+        banner = `<div class="winner"><div class="trophy">${s.mode === 'practice' ? '🎯' : '🏆'}</div>
+          <div class="label">${label}</div>
+          <div class="name">${esc(h.winner)}</div><div class="sub">${esc(h.summary)}</div></div>`;
+      } else {
+        banner = `<div class="winner none"><div class="trophy">💥</div><div class="label">${s.mode === 'practice' ? 'DISQUALIFIED' : 'NO WINNER'}</div>
+          <div class="name">${s.mode === 'practice' ? '失格（収束せず）' : '勝者なし'}</div><div class="sub">${esc(h ? h.summary : '')}</div></div>`;
+      }
+
+      const hpOf = id => h && (h.players || []).find(x => x.id === id);
+      const aiOf = id => { const hp = hpOf(id); return hp ? hp.ai : null; };
+      const deltaOf = id => { const hp = hpOf(id); return hp && typeof hp.chip_delta === 'number' ? hp.chip_delta : null; };
+      const myAi = aiOf(s.me.id);
+      let reveal = '';
+      if (myAi && h.ai_mode === 'fake') {
+        const follow = !myAi.viewed
+          ? 'あなたはAI案を見ずに自力で設計しました。'
+          : (myAi.followed ? 'あなたはAIのおすすめどおりに選びました。' : 'あなたはAI案を検算し、別の手を選びました。');
+        reveal = myAi.lie
+          ? `<div class="ai-reveal lie"><div class="head">🤥 このラウンドのAIは嘘をついていました（${esc(myAi.label)}）</div>
+              ${esc(myAi.note)}<br>${follow}${myAi.saw_through ? ' <b>🕵 見破り成功！</b>' : ''}</div>`
+          : `<div class="ai-reveal"><div class="head">😇 このラウンドのAIは正直でした</div>${follow}</div>`;
+      }
+
+      let battleSection = '';
+      if (s.mode === 'battle') {
+        const rows = parts.map((p, idx) => ({ p, idx, key: CBEngine.rankKey(p.public_result, p.folded) }))
+          .sort((a, b) => CBEngine.cmpKey(a.key, b.key));
+        let rank = 0, prev = null;
+        const winIds = new Set(h && h.winner_ids ? h.winner_ids : []);
+        const trs = rows.map((row, i) => {
+          if (!prev || CBEngine.cmpKey(prev, row.key) !== 0) rank = i + 1;
+          prev = row.key;
+          const r = row.p.public_result;
+          const color = PLAYER_COLORS[row.idx % PLAYER_COLORS.length];
+          const hp = hpOf(row.p.id);
+          const bustBadge = (hp && hp.newly_eliminated) ? ' <span class="badge danger">💀 脱落</span>' : '';
+          const delta = deltaOf(row.p.id);
+          const deltaHtml = delta === null ? '—' : `<span style="color:${delta >= 0 ? 'var(--ok)' : 'var(--danger)'}">${delta >= 0 ? '+' : ''}${delta}</span>`;
+          return `<tr class="${winIds.has(row.p.id) ? 'win' : ''}">
+            <td class="rank">${winIds.has(row.p.id) ? '★' : rank}</td>
+            <td><span class="swatch" style="background:${color}"></span>${esc(row.p.name)}${aiBadge(aiOf(row.p.id))}${bustBadge}</td>
+            <td>${statusBadge(r, row.p.folded)}</td>
+            <td class="val">${fmtVal(r)}</td>
+            <td class="val">${r && r.status === 'OK' ? Math.abs(r.value - 1).toFixed(4) : '—'}</td>
+            <td class="val">${r && r.status === 'OK' ? Number(settlingOf(r)).toFixed(2) : '—'}</td>
+            <td class="val">${deltaHtml}</td>
+          </tr>`;
+        }).join('');
+        battleSection = `
+          ${betRevealHtml(s) ? `<div style="margin-bottom:12px">${betRevealHtml(s)}</div>` : ''}
+          <div style="overflow-x:auto">
+            <table class="ranking">
+              <tr><th>順位</th><th>プレイヤー</th><th>判定</th><th style="text-align:right">最終値</th><th style="text-align:right">|ズレ|</th><th style="text-align:right">整定時間[s]</th><th style="text-align:right">収支🪙</th></tr>
+              ${trs}
+            </table>
+          </div>
+          ${failListHtml(parts.map(p => ({ name: p.name, result: p.public_result })))}
+          <div class="chart-box"><canvas id="resultsCanvas"></canvas></div>
+          <div class="callout" id="improperNote" style="display:none"></div>`;
+      } else {
+        // practice モード：自分の失格理由だけ表示（グラフは下の「あなたの手と最善手」で大きく見せる）
+        battleSection = failListHtml([{ name: 'あなた', result: s.my_result }]);
+      }
+
+      let matchBanner = '';
+      if (s.match_over && s.final_standings && s.final_standings.length) {
+        const topRank = s.final_standings[0].rank;
+        const champs = s.final_standings.filter(r => r.rank === topRank);
+        const champNames = champs.map(r => r.name).join('、');
+        const hasSurvivor = champs[0].chips > 0;
+        const endLabel = s.match_end_reason === 'last_standing'
+          ? 'GAME SET · 最後の生存者が決定！'
+          : s.match_end_reason === 'all_eliminated'
+            ? 'GAME SET · 全員脱落'
+            : `GAME SET · 全 ${esc(s.max_rounds)} ラウンド終了`;
+        const standingRows = s.final_standings.map(r => `<tr class="${hasSurvivor && r.rank === 1 ? 'win' : ''}">
+          <td class="rank">${hasSurvivor && r.rank === 1 ? '👑' : r.rank}</td>
+          <td>${esc(r.name)}</td>
+          <td>${r.eliminated ? `<span class="badge danger">💀 ${r.eliminated_round ? `R${r.eliminated_round} ` : ''}脱落</span>` : '<span class="badge ok">生存</span>'}</td>
+          <td class="val">🪙 ${r.chips}</td>
+          <td class="val" style="color:${r.profit >= 0 ? 'var(--ok)' : 'var(--danger)'}">${r.profit >= 0 ? '+' : ''}${r.profit}</td>
+        </tr>`).join('');
+        matchBanner = `
+          <section class="panel" style="margin-bottom:18px;border-color:rgba(251,191,36,.45)">
+            <div class="winner ${hasSurvivor ? '' : 'none'}">
+              <div class="trophy">${hasSurvivor ? '👑' : '💀'}</div>
+              <div class="label">${endLabel}</div>
+              <div class="name">${hasSurvivor ? `総合優勝: ${esc(champNames)}` : '全員脱落（勝者なし）'}</div>
+              <div class="sub">${hasSurvivor ? `所持チップ ${champs[0].chips} 🪙（開始比 ${champs[0].profit >= 0 ? '+' : ''}${champs[0].profit} 🪙）` : '全員の所持チップが 0 🪙 になりました'}</div>
+            </div>
+            <div style="overflow-x:auto">
+              <table class="ranking">
+                <tr><th>総合</th><th>プレイヤー</th><th>状態</th><th style="text-align:right">所持チップ</th><th style="text-align:right">開始比🪙</th></tr>
+                ${standingRows}
+              </table>
+            </div>
+          </section>`;
+      }
+
+      return `
+        ${matchBanner}
+        <section class="panel" style="margin-bottom:18px">
+          ${banner}
+          ${reveal}
+          ${battleSection}
+          ${compareHtml(s)}
+        </section>`;
+    }
+
+    function compareHtml(s) {
+      if (!s.me.in_round) return '';
+      const mine = s.my_result, best = s.my_best;
+      const t = topoOf(s);
+      const byId = new Map(myCards(s).map(c => [c.id, c]));
+      let bestRow = '<span class="note">この配牌では、収束する手はありませんでした。</span>';
+      if (best) {
+        const cards = best.combo_ids.map(id => byId.get(id)).filter(Boolean);
+        bestRow = `<div class="cards mini-row">${cards.map(c => cardHtml(c, { mini: true, special: (best.special_ids || []).includes(c.id), tag: t.tag })).join('')}</div>`;
+      }
+      const same = best && mine && mine.status === 'OK' && sameSet(s.my_selected_ids || [], best.combo_ids)
+        && sameSet(s.my_special_ids || [], best.special_ids || []);
+      const row = (name, r, folded = false) => `<tr><td>${name}</td><td>${statusBadge(r, folded)}</td>
+        <td class="val">${fmtVal(r)}</td><td class="val">${r && r.status === 'OK' ? Number(settlingOf(r)).toFixed(2) : '—'}</td>
+        <td class="val">${r && r.poles ? r.poles.length : '—'}</td></tr>`;
+      return `<div class="compare">
+        <h4>🔍 あなたの手と最善手 ${same ? '<span class="badge ok">あなたの手が最善手でした！</span>' : ''}</h4>
+        <div class="note">最善手は、AIが嘘をついた回でも本当の最善です。ステップ応答と s 平面の極の位置を比べてみましょう（極が左にあるほど収束が速く、右半面にあると発散します）。</div>
+        <div style="margin-top:8px">${bestRow}</div>
+        ${compareDiagrams(s, best, byId)}
+        <div class="compare-grid">
+          <div>
+            <div class="compare-table-wrap">
+              <table><tr><th></th><th>判定</th><th style="text-align:right">最終値</th><th style="text-align:right">整定時間[s]</th><th style="text-align:right">極の数</th></tr>
+                ${row('あなた', mine, s.me.folded)}${row('最善手', best)}</table>
+            </div>
+            <div class="chart-box"><canvas id="compareCanvas"></canvas></div>
+          </div>
+          <div>${polesSvg(mine && mine.poles, best && best.poles)}
+            <div class="splane-legend"><span><b style="color:#5eead4">×</b> あなたの極</span><span><b style="color:#fbbf24">×</b> 最善手の極</span><span style="color:#fca5a5">赤い側（右半面）＝不安定</span></div>
+          </div>
+        </div>
+      </div>`;
+    }
+
+    function compareDiagrams(s, best, byId) {
+      const topology = s.topology || DIFF_TOPO[s.difficulty] || 'series';
+      const split = (ids, sp) => {
+        const cards = (ids || []).map(id => byId.get(id)).filter(Boolean);
+        return [cards.filter(c => !(sp || []).includes(c.id)), cards.filter(c => (sp || []).includes(c.id))];
+      };
+      const parts = [];
+      if (s.my_result) {
+        const [m, d] = split(s.my_selected_ids, s.my_special_ids);
+        parts.push(`<div><span class="note">あなた</span>${blockDiagramSvg(topology, m, d)}</div>`);
+      }
+      if (best) {
+        const [m, d] = split(best.combo_ids, best.special_ids);
+        parts.push(`<div><span class="note">最善手</span>${blockDiagramSvg(topology, m, d)}</div>`);
+      }
+      return parts.length ? `<div class="bd-pair">${parts.join('')}</div>` : '';
+    }
+
+    function polesSvg(a, b) {
+      a = a || []; b = b || [];
+      const all = a.concat(b);
+      const W = 280, H = 190, PAD = 16;
+      const reMin = Math.min(-1, ...all.map(p => p[0]));
+      const reMax = Math.max(0.5, ...all.map(p => p[0]));
+      const imMax = Math.max(1, ...all.map(p => Math.abs(p[1])));
+      const scale = Math.min((W - 2 * PAD) / (reMax - reMin), (H / 2 - PAD) / imMax);
+      const cx = PAD - reMin * scale;
+      const cy = H / 2;
+      const X = re => cx + re * scale;
+      const Y = im => cy - im * scale;
+      const span = Math.max(reMax - reMin, 2 * imMax);
+      const step = span > 20 ? 5 : span > 10 ? 2 : span > 4 ? 1 : 0.5;
+      const ticks = [];
+      for (let v = -step; X(v) > 8; v -= step) {
+        ticks.push(`<line x1="${X(v)}" y1="${cy - 3}" x2="${X(v)}" y2="${cy + 3}" stroke="#6b7f9e"/>
+          <text x="${X(v)}" y="${cy + 14}" font-size="9" fill="#6b7f9e" text-anchor="middle">${+v.toFixed(1)}</text>`);
+      }
+      for (let v = step; X(v) < W - 8; v += step) {
+        ticks.push(`<line x1="${X(v)}" y1="${cy - 3}" x2="${X(v)}" y2="${cy + 3}" stroke="#6b7f9e"/>
+          <text x="${X(v)}" y="${cy + 14}" font-size="9" fill="#6b7f9e" text-anchor="middle">${+v.toFixed(1)}</text>`);
+      }
+      for (let v = step; Y(v) > 12; v += step) {
+        ticks.push(`<line x1="${cx - 3}" y1="${Y(v)}" x2="${cx + 3}" y2="${Y(v)}" stroke="#6b7f9e"/>
+          <line x1="${cx - 3}" y1="${Y(-v)}" x2="${cx + 3}" y2="${Y(-v)}" stroke="#6b7f9e"/>
+          <text x="${cx + 6}" y="${Y(v) + 3}" font-size="9" fill="#6b7f9e">${+v.toFixed(1)}j</text>
+          <text x="${cx + 6}" y="${Y(-v) + 3}" font-size="9" fill="#6b7f9e">−${+v.toFixed(1)}j</text>`);
+      }
+      const cross = (p, color, r, w) => `<g stroke="${color}" stroke-width="${w}" stroke-linecap="round">
+        <line x1="${X(p[0]) - r}" y1="${Y(p[1]) - r}" x2="${X(p[0]) + r}" y2="${Y(p[1]) + r}"/>
+        <line x1="${X(p[0]) - r}" y1="${Y(p[1]) + r}" x2="${X(p[0]) + r}" y2="${Y(p[1]) - r}"/></g>`;
+      return `<svg class="splane" viewBox="0 0 ${W} ${H}" role="img" aria-label="極の位置（s平面・等方スケール）">
+        <rect x="${cx}" y="0" width="${Math.max(0, W - cx)}" height="${H}" fill="rgba(248,113,113,.10)"/>
+        <line x1="0" y1="${cy}" x2="${W}" y2="${cy}" stroke="#6b7f9e"/>
+        <line x1="${cx}" y1="0" x2="${cx}" y2="${H}" stroke="#6b7f9e"/>
+        <text x="${W - 4}" y="${cy - 5}" font-size="10" fill="#8b9bb4" text-anchor="end">Re</text>
+        <text x="${cx + 4}" y="11" font-size="10" fill="#8b9bb4">Im</text>
+        ${ticks.join('')}
+        ${b.map(p => cross(p, '#fbbf24', 6.5, 2.4)).join('')}
+        ${a.map(p => cross(p, '#5eead4', 4.5, 2.0)).join('')}
+        ${all.length ? '' : `<text x="${W / 2}" y="${cy - 10}" font-size="11" fill="#8b9bb4" text-anchor="middle">極はありません</text>`}
+      </svg>`;
+    }
+
+    function failListHtml(rows) {
+      const items = rows.filter(x => x.result && x.result.fail_reason)
+        .map(x => `<li><b>${esc(x.name)}</b>：${esc(x.result.fail_reason)}</li>`).join('');
+      return items ? `<ul class="fail-list">${items}</ul>` : '';
+    }
+
+    function betRevealHtml(s) {
+      const list = s.bet_reveal || [];
+      if (!list.length) return '';
+      const pills = list.map(x => {
+        if (x.action === 'raise') return `<span class="badge gold">${esc(x.name)}: +${x.amount}🪙 (計${x.total_bet})</span>`;
+        return `<span class="badge ok">${esc(x.name)}: ✓ チェック</span>`;
+      }).join('');
+      return `<div style="width:100%;display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding-top:6px;border-top:1px dashed var(--line)">
+        <span class="note" style="font-size:12px;font-weight:700;color:var(--gold)">📢 一斉ベット公開:</span>${pills}
+      </div>`;
+    }
+
+    function potHtml(s) {
+      if (s.mode !== 'battle' || s.phase === 'lobby' || s.phase === 'results') return '';
+      const me = s.me || {};
+      const maxBet = s.max_bet ?? 20;
+      const carry = s.carry_over > 0 ? ` <span class="note">（繰越 ${s.carry_over} 含む）</span>` : '';
+      let actions = '';
+      if (s.phase === 'board') {
+        const c = me.chips || 0;
+        actions = `<div class="bet-actions" style="width:100%">
+          <button class="ghost small" onclick="placeBet(0)">✓ チェック (+0🪙)</button>
+          <button class="bet-btn small" onclick="placeBet(10)" ${c < 10 ? 'disabled' : ''}>+10 🪙（勝負）</button>
+          <button class="bet-btn small" onclick="placeBet(${maxBet})" ${c < maxBet ? 'disabled' : ''}>+${maxBet} 🪙（強気）</button>
+        </div>
+        <div class="note" style="width:100%;font-size:11.5px">🔒 手札と場札を見て自信度で秘密ベット（選択すると CPU と一斉公開され、カード選択へ進みます）</div>`;
+      } else if (s.phase === 'select' && me.call_needed > 0) {
+        const pay = Math.min(me.chips || 0, me.call_needed);
+        actions = `<div class="badge danger">🔥 レイズ中：勝負するには確定時に追加コール +${pay} 🪙（または「降りる」）</div>`;
+      }
+      const revealStrip = s.phase === 'select' ? betRevealHtml(s) : '';
+      return `<div class="pot-bar">
+        <div class="pot-stats">
+          <span>🪙 ポット <b>${s.pot || 0}</b>${carry}</span>
+          <span>勝負ベット <b>${s.table_bet || 0}</b></span>
+          <span>手持ち <b>${me.chips ?? 100}</b> 🪙 · 賭け <b>${me.bet ?? 0}</b> 🪙</span>
+        </div>
+        ${actions}
+        ${revealStrip}
+      </div>`;
+    }
+
+    function modeBannerHtml(s, showDiagram) {
+      if (s.phase === 'lobby') return '';
+      const m = diffMetaOf(s);
+      const topology = s.topology || DIFF_TOPO[s.difficulty] || 'series';
+      let diagram = '';
+      if (showDiagram) {
+        const g = l => ({ id: -1, label: l, kind: 'generic' });
+        diagram = blockDiagramSvg(topology, m.main.map(g), m.side.map(g));
+      }
+      return `<div class="mode-banner ${m.cls}">
+        <div class="mode-banner-head">
+          <div class="mode-banner-title"><span>${m.icon}</span><span>${esc(m.title)}</span></div>
+          <span class="mode-banner-formula">${esc(m.formula)}</span>
+        </div>
+        <div class="mode-banner-desc">${esc(m.desc)}</div>
+        ${diagram}
+      </div>`;
+    }
+
+    function tableHtml(s) {
+      const choosing = s.phase === 'select' && s.me.in_round && !s.my_result && !s.me.folded;
+      const paperBanner = (s.is_paper_example && s.phase !== 'results')
+        ? `<div class="callout paper"><span>📄</span><span><b>論文（図1・図3）の例題ラウンド</b>：画面下部の「🤖 AI の提案を見る」を開くと、見かけ上 G(0)=1 に見えるフェイクアシストの罠を確認できます。</span></div>`
+        : '';
+
+      const boardZone = (s.board && s.board.length)
+        ? `<div class="cards">${s.board.map((c, i) => cardHtml(c, { selectable: choosing, zone: 'b', i })).join('')}</div>`
+        : `<div class="empty">場札を配っています…</div>`;
+
+      const handZone = (s.my_hole && s.my_hole.length)
+        ? `<div class="cards">${s.my_hole.map((c, i) => cardHtml(c, { selectable: choosing, zone: 'h', i })).join('')}</div>`
+        : `<div class="empty">手札はありません</div>`;
+
+      let hint = '';
+      const h = s.my_hint;
+      const t = topoOf(s);
+      if (h && (s.phase === 'board' || s.phase === 'select')) {
+        const byId = new Map(myCards(s).map(c => [c.id, c]));
+        const aiCards = (h.combo_ids || []).map(id => byId.get(id)).filter(Boolean);
+        const aiSp = h.special_ids || [];
+        const aiCardsHtml = aiCards.length
+          ? `<div class="cards mini-row" style="margin:8px 0">${aiCards.map(c => cardHtml(c, { mini: true, special: aiSp.includes(c.id), tag: t.tag })).join('')}</div>`
+          : '';
+        const reasons = (h.reasons || []).map(txt => `<li>${esc(txt)}</li>`).join('');
+        hint = `<div class="hint">
+          <details class="hint-why" ${histOpen.has(hintWhyKey(s)) ? 'open' : ''} ontoggle="onToggle(this, '${hintWhyKey(s)}')">
+            <summary>🤖 AI の提案を見る（検算用 · クリックで表示）</summary>
+            <div style="margin-top:8px">
+              <div>主張する最終値 <b>${h.value.toFixed(4)}</b>（ズレ <b>${h.dev.toFixed(4)}</b>、整定時間 ≈ <b>${Number(settlingOf(h)).toFixed(2)}</b> 秒）</div>
+              ${s.ai_mode === 'fake' ? `<div class="hint-warn">⚠ このAIは約${Math.round((s.ai_lie_rate || 0) * 100)}%の確率で発散・内部不安定・インプロパー等の罠を提案します。鵜呑みにせず自分で検算してカードを選んでください。</div>` : ''}
+              ${aiCardsHtml}
+              ${reasons ? `<ul>${reasons}</ul>` : ''}
+            </div>
+          </details>
+        </div>`;
+      }
+
+      const place = choosing ? placementHtml(s) : '';
+      const modeBanner = modeBannerHtml(s, !choosing && s.phase !== 'results');
+      return `
+        <section class="table">
+          ${paperBanner}
+          ${modeBanner}
+          ${potHtml(s)}
+          <div class="zone">
+            <div class="zone-head"><h3>場のカード</h3><span class="note">${s.mode === 'battle' ? '全員共通（5枚）' : '共通場札（5枚）'}</span></div>
+            ${boardZone}
+          </div>
+          <div class="zone">
+            <div class="zone-head"><h3>あなたの手札</h3><span class="note">${choosing ? '手札から最低1枚以上使い、場札と合わせて5枚選んでください' : '秘密ベット額を決めるとカード選択へ進みます'}</span></div>
+            ${handZone}
+          </div>
+          ${place}
+          ${hint}
+        </section>`;
+    }
+
+    function cardDcGain(c) {
+      if (!c) return 1;
+      if (c.kind === 'mine' || c.kind === 'disarm') return -1;
+      if (c.kind === 'pole' || c.kind === 'zero') return 1;
+      const raw = String(c.label).replace(/呪い|地雷|解除|相殺/g, '').replace(/[\[\]\s]/g, '');
+      const v = Number(raw);
+      return Number.isFinite(v) ? v : 1;
+    }
+
+    function dcGainMemoHtml(topology, main, side) {
+      if (!main.length && !side.length) return '';
+      const prod = cs => cs.reduce((acc, c) => acc * cardDcGain(c), 1);
+      const fmt = v => Number.isFinite(v) ? (Math.abs(v) < 1e-9 ? '0' : Number(v.toFixed(4)).toString()) : '—';
+      let expr = '';
+      if (topology === 'parallel') {
+        const m = prod(main);
+        if (side.length === 2) {
+          const bSum = cardDcGain(side[0]) + cardDcGain(side[1]);
+          expr = `積 ${fmt(m)} × (和 ${fmt(cardDcGain(side[0]))} + ${fmt(cardDcGain(side[1]))}) = <b>${fmt(m * bSum)}</b>`;
+        } else {
+          expr = `積 = <b>${fmt(m)}</b>（和の項を2枚置くと合計を表示）`;
+        }
+      } else if (topology === 'feedback') {
+        const f = prod(main);
+        if (side.length === 1) {
+          const h = cardDcGain(side[0]);
+          const denom = 1 + f * h;
+          const g = Math.abs(denom) > 1e-9 ? fmt(f / denom) : '分母≈0';
+          expr = `F(0) = ${fmt(f)}, H(0) = ${fmt(h)} → F/(1+FH) = <b>${g}</b>`;
+        } else {
+          expr = `F(0) = <b>${fmt(f)}</b>（フィードバック H を1枚置くと G(0) を表示）`;
+        }
+      } else {
+        expr = `G(0) の積 = <b>${fmt(prod(main))}</b>`;
+      }
+      return `<div class="formula" style="color:var(--text)">🧮 定常値メモ G(0): ${expr} <span class="note">※ 安定・プロパー時のみ成立（1±0.05 合格圏内なら整定時間の速さ勝負！）</span></div>`;
+    }
+
+    function placementHtml(s) {
+      const t = topoOf(s);
+      const byId = new Map(myCards(s).map(c => [c.id, c]));
+      const chosen = mySelected.map(id => byId.get(id)).filter(Boolean);
+      const main = chosen.filter(c => !mySpecial.includes(c.id));
+      const side = chosen.filter(c => mySpecial.includes(c.id));
+      const topology = s.topology || DIFF_TOPO[s.difficulty] || 'series';
+      const diagram = blockDiagramSvg(topology, main, side, { tap: !!t.need });
+      const memo = dcGainMemoHtml(topology, main, side);
+      if (!t.need) {
+        return `<div class="placement"><div><b>ブロック線図</b> <span class="note">選んだ5枚の因子で1ブロック G(s) を構成します</span></div>${diagram}${memo}</div>`;
+      }
+      const mini = (c, sp) => cardHtml(c, { mini: true, special: sp, tag: t.tag, onclick: `toggleSpecial(${c.id})` });
+      const slots = n => Array(Math.max(0, n)).fill(cardSlot('?')).join('');
+      const mainName = s.topology === 'feedback' ? '前向きブロック F' : '積の部分';
+      const formula = placementFormula(s.topology, main, side);
+      const overflowWarn = (chosen.length === 5 && side.length < t.need)
+        ? `<div class="callout" style="margin:8px 0 0;border-color:rgba(251,191,36,.45);color:#fde68a">⚠ 選んだカードが「${esc(mainName)}」に溢れています。上のカードをあと <b>${t.need - side.length}</b> 枚タップして「${esc(t.slot)}」に置いてください。</div>`
+        : '';
+      return `<div class="placement">
+        <div><b>置き方</b> <span class="note">選んだカードをタップすると「${esc(mainName)}」と「${esc(t.slot)}」が入れ替わります（${esc(t.slot)}は ${t.need} 枚）</span></div>
+        <div class="placement-row"><span class="lbl">${esc(mainName)}</span>
+          <div class="cards mini-row">${main.map(c => mini(c, false)).join('') || '<span class="note">（なし）</span>'}</div></div>
+        <div class="placement-row"><span class="lbl">${esc(t.slot)}</span>
+          <div class="cards mini-row">${side.map(c => mini(c, true)).join('')}${slots(t.need - side.length)}</div></div>
+        ${overflowWarn}
+        ${diagram}
+        ${formula ? `<div class="formula">${formula}</div>` : ''}
+        ${memo}
+      </div>`;
+    }
+
+    function bdLabel(c) {
+      if (c.kind === 'generic') return c.label;
+      const raw = String(c.label).replace(/呪い|地雷|解除|相殺/g, '').replace(/[\[\]\s]/g, '').replace(/-/g, '−');
+      return (c.kind === 'gain' || c.kind === 'curse') ? '×' + raw : raw;
+    }
+
+    function blockDiagramSvg(topology, main, side, opt = {}) {
+      const CH = 7.4, CHIP_H = 26, GAP = 24, PAD_X = 12, MUL_W = 14, ADD_W = 16;
+      const parts = [];
+      const chipW = c => c ? Math.max(40, bdLabel(c).length * CH + 14) : 40;
+      const kindColor = c => c ? (c.kind === 'generic' ? '#94a3b8' : `var(--k-${c.kind})`) : '#64748b';
+      const line = (x1, y1, x2, y2, arrow) => parts.push(`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#9fb3cf" stroke-width="1.6" ${arrow ? 'marker-end="url(#bdArrow)"' : ''}/>`);
+      const text = (x, y, t, anchor = 'middle', color = '#c7d2e3', size = 12) => parts.push(`<text x="${x}" y="${y}" font-size="${size}" text-anchor="${anchor}" fill="${color}">${esc(t)}</text>`);
+      const sum = (x, cy) => parts.push(`<circle cx="${x}" cy="${cy}" r="9" fill="none" stroke="#9fb3cf" stroke-width="1.6"/>
+        <line x1="${x - 5}" y1="${cy}" x2="${x + 5}" y2="${cy}" stroke="#9fb3cf" stroke-width="1.4"/>
+        <line x1="${x}" y1="${cy - 5}" x2="${x}" y2="${cy + 5}" stroke="#9fb3cf" stroke-width="1.4"/>`);
+      const dot = (x, y) => parts.push(`<circle cx="${x}" cy="${y}" r="3" fill="#9fb3cf"/>`);
+      const chip = (c, x, cy, special) => {
+        const w = chipW(c), y = cy - CHIP_H / 2;
+        const tap = opt.tap && c && c.id >= 0 ? ` class="blk tap" onclick="toggleSpecial(${c.id})"` : ' class="blk"';
+        const fill = special ? '#fff7db' : '#f8fafc';
+        const stroke = special ? '#fbbf24' : kindColor(c);
+        parts.push(`<g${tap}><rect x="${x}" y="${y}" width="${w}" height="${CHIP_H}" rx="6" fill="${c ? fill : 'none'}" stroke="${stroke}" stroke-width="${special ? 2.4 : 1.8}" ${c ? '' : 'stroke-dasharray="4 3"'}/>
+          <text x="${x + w / 2}" y="${cy + 4.5}" font-size="12" text-anchor="middle" fill="${c ? '#0f172a' : '#94a3b8'}" font-family="Cambria Math, Times New Roman, serif">${esc(c ? bdLabel(c) : '?')}</text></g>`);
+        return w;
+      };
+      const macroBox = (x, cy, w, h, title, stroke = '#5eead4') => {
+        parts.push(`<rect x="${x}" y="${cy - h / 2}" width="${w}" height="${h}" rx="10" fill="rgba(15, 23, 42, .65)" stroke="${stroke}" stroke-width="1.8"/>`);
+        text(x + 10, cy - h / 2 - 5, title, 'start', stroke, 11);
+      };
+      const factorRowWidth = (cards, count) => {
+        let w = 0;
+        for (let i = 0; i < count; i++) { if (i > 0) w += MUL_W; w += chipW(cards[i] || null); }
+        return w;
+      };
+      const drawFactorRow = (cards, count, x, cy) => {
+        for (let i = 0; i < count; i++) {
+          if (i > 0) { text(x + MUL_W / 2, cy + 4, '·', 'middle', '#94a3b8', 15); x += MUL_W; }
+          x += chip(cards[i] || null, x, cy, false);
+        }
+        return x;
+      };
+
+      let W, H;
+      if (topology === 'parallel') {
+        const cy = 44, boxH = 48, mainN = Math.max(3, main.length);
+        const wMain = factorRowWidth(main, mainN);
+        const wC = chipW(side[0] || null), wD = chipW(side[1] || null);
+        const wSumBox = wC + ADD_W + wD + 28;
+        const boxW = PAD_X + wMain + MUL_W + wSumBox + PAD_X;
+        text(8, cy - 8, 'u', 'start');
+        const bx = 14 + GAP;
+        line(14, cy, bx, cy, true);
+        macroBox(bx, cy, boxW, boxH, 'G(s)（1ブロック合成）', '#fbbf24');
+        let x = drawFactorRow(main, mainN, bx + PAD_X, cy);
+        text(x + MUL_W / 2, cy + 4, '·', 'middle', '#94a3b8', 15);
+        x += MUL_W;
+        parts.push(`<rect x="${x}" y="${cy - 18}" width="${wSumBox}" height="36" rx="8" fill="rgba(251, 191, 36, .10)" stroke="rgba(251, 191, 36, .55)" stroke-dasharray="4 2" stroke-width="1.4"/>`);
+        text(x + 8, cy + 5, '(', 'middle', '#fde68a', 17);
+        let sx = x + 14;
+        sx += chip(side[0] || null, sx, cy, true);
+        text(sx + ADD_W / 2, cy + 4.5, '+', 'middle', '#fde68a', 15);
+        sx += ADD_W;
+        sx += chip(side[1] || null, sx, cy, true);
+        text(x + wSumBox - 8, cy + 5, ')', 'middle', '#fde68a', 17);
+        const ex = bx + boxW;
+        line(ex, cy, ex + GAP, cy, true);
+        text(ex + GAP + 4, cy - 8, 'y', 'start');
+        W = ex + GAP + 18; H = 78;
+      } else if (topology === 'feedback') {
+        const cy = 42, fy = 104, boxH = 44, mainN = Math.max(4, main.length);
+        const boxW = PAD_X + factorRowWidth(main, mainN) + PAD_X;
+        text(8, cy - 8, 'u', 'start');
+        line(14, cy, 14 + GAP, cy, true);
+        const xsum = 14 + GAP + 9;
+        sum(xsum, cy);
+        text(xsum - 16, cy - 12, '+', 'start', '#fde68a');
+        text(xsum + 5, cy + 24, '−', 'start', '#fca5a5', 15);
+        const fx = xsum + 9 + GAP;
+        line(xsum + 9, cy, fx, cy, true);
+        macroBox(fx, cy, boxW, boxH, '前向きブロック F(s)', '#5eead4');
+        drawFactorRow(main, mainN, fx + PAD_X, cy);
+        const xt = fx + boxW + GAP * 0.7;
+        line(fx + boxW, cy, xt, cy, false);
+        dot(xt, cy);
+        line(xt, cy, xt + GAP, cy, true);
+        text(xt + GAP + 4, cy - 8, 'y', 'start');
+        const wh = chipW(side[0] || null) + 12;
+        const hx = (xsum + xt) / 2 - wh / 2;
+        line(xt, cy, xt, fy, false);
+        line(xt, fy, hx + wh, fy, true);
+        parts.push(`<rect x="${hx}" y="${fy - 18}" width="${wh}" height="36" rx="8" fill="rgba(15, 23, 42, .65)" stroke="#fbbf24" stroke-width="1.6"/>`);
+        chip(side[0] || null, hx + 6, fy, true);
+        line(hx, fy, xsum, fy, false);
+        line(xsum, fy, xsum, cy + 9, true);
+        text(hx + wh / 2, fy + 30, 'フィードバックブロック H(s)', 'middle', '#fde68a', 11);
+        W = xt + GAP + 18; H = 142;
+      } else {
+        const cy = 42, boxH = 44, mainN = Math.max(5, main.length);
+        const boxW = PAD_X + factorRowWidth(main, mainN) + PAD_X;
+        text(8, cy - 8, 'u', 'start');
+        const bx = 14 + GAP;
+        line(14, cy, bx, cy, true);
+        macroBox(bx, cy, boxW, boxH, 'G(s)（1ブロック合成）', '#34d399');
+        drawFactorRow(main, mainN, bx + PAD_X, cy);
+        const ex = bx + boxW;
+        line(ex, cy, ex + GAP, cy, true);
+        text(ex + GAP + 4, cy - 8, 'y', 'start');
+        W = ex + GAP + 18; H = 74;
+      }
+      return `<svg class="bd" viewBox="0 0 ${Math.ceil(W)} ${H}" ${opt.small ? `style="max-width:${Math.ceil(W)}px"` : ''} role="img" aria-label="ブロック線図">
+        <defs><marker id="bdArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0 0 L10 5 L0 10 z" fill="#9fb3cf"/></marker></defs>
+        ${parts.join('')}
+      </svg>`;
+    }
+
+    function placementFormula(topology, main, side) {
+      const lab = c => esc(String(c.label).replace(/呪い|地雷|解除|相殺/g, '').replace(/[\[\]\s]/g, ''));
+      const prod = cs => cs.length ? cs.map(c => `(${lab(c)})`).join('·') : '1';
+      if (topology === 'parallel') {
+        const branch = side.length === 2 ? `[(${lab(side[0])}) + (${lab(side[1])})]` : '[和 + 和]';
+        return `G(s) = ${prod(main)} · ${branch}`;
+      }
+      if (topology === 'feedback') {
+        const h = side.length ? `(${lab(side[0])})` : 'H';
+        return `F(s) = ${prod(main)}、H(s) = ${h}　→　G(s) = F / (1 + F·H)`;
+      }
+      return '';
+    }
+
+    function selectBarHtml(s) {
+      if (!(s.phase === 'select' && s.me.in_round && !s.my_result && !s.me.folded)) return '';
+      const n = mySelected.length;
+      const t = topoOf(s);
+      const placed = mySpecial.length;
+      const minHole = s.min_hole || 1;
+      const holeIds = new Set((s.my_hole || []).map(c => Number(c.id)));
+      const holeUsed = mySelected.filter(id => holeIds.has(id)).length;
+      const holeOk = holeUsed >= minHole;
+      const specialOk = placed === t.need;
+      const ready = n === 5 && specialOk && holeOk;
+      const holeBadge = holeOk ? `手札 <b>${holeUsed}</b>` : `<span style="color:var(--warn)">手札あと${minHole - holeUsed}枚</span>`;
+      const specialBadge = t.need
+        ? (specialOk ? ` · ${esc(t.tag)} <b>${placed}</b>/${t.need}` : ` · <span style="color:var(--warn)">${esc(t.tag)} あと${t.need - placed}枚</span>`)
+        : '';
+      const callPay = s.mode === 'battle' ? Math.min(s.me.chips || 0, s.me.call_needed || 0) : 0;
+      let confirmLabel = callPay > 0 ? `コール確定 (+${callPay}🪙)` : '確定する';
+      if (!ready) {
+        if (n < 5) confirmLabel = `あと${5 - n}枚選択`;
+        else if (!holeOk) confirmLabel = `手札を${minHole}枚以上選択`;
+        else if (!specialOk) confirmLabel = `${t.tag}をあと${t.need - placed}枚`;
+      }
+      const canFold = s.mode === 'battle' && (s.me.call_needed || 0) > 0;
+      return `
+        <div class="select-bar">
+          <div class="pips">${[0, 1, 2, 3, 4].map(i => `<span class="pip ${i < n ? 'on' : ''}"></span>`).join('')}</div>
+          <span class="count"><b>${n}</b>/5枚 · ${holeBadge}${specialBadge}</span>
+          <span class="spacer"></span>
+          ${canFold ? `<button class="danger small" onclick="foldRound()">降りる</button>` : ''}
+          <button onclick="confirmSelection()" ${ready ? '' : 'disabled'}>${esc(confirmLabel)}</button>
+        </div>`;
+    }
+
+    function sideStatusHtml(s) {
+      if (s.mode === 'practice') {
+        const st = s.stats || { played: 0, best: 0, saw_through: 0 };
+        return `<section class="panel">
+          <div class="panel-title"><span>プレイ記録</span><span class="badge accent">CPUなし</span></div>
+          <div class="stats-grid">
+            <div class="stat-box"><span class="num">${st.played}</span><small>プレイ</small></div>
+            <div class="stat-box"><span class="num" style="color:var(--ok)">${st.best}</span><small>最善手</small></div>
+            <div class="stat-box"><span class="num" style="color:var(--gold)">${st.saw_through}</span><small>嘘見破り</small></div>
+          </div>
+          <div class="actions" style="margin-top:12px">
+            <button class="ghost small" style="width:100%" onclick="startNextRound()">🎲 配り直す（別問題）</button>
+          </div>
+        </section>`;
+      }
+
+      const items = s.players.map(p => {
+        const tags = [];
+        if (p.id === 'me') tags.push('<span class="badge accent">あなた</span>');
+        if (p.eliminated) {
+          tags.push(`<span class="badge danger">💀 脱落${p.eliminated_round ? ` (R${p.eliminated_round})` : ''}</span>`);
+        } else {
+          tags.push(`<span class="badge gold">🪙 ${p.chips}</span>`);
+          if (p.in_round && s.phase !== 'results') {
+            if (p.folded) tags.push('<span class="badge">🏳️ 降り</span>');
+            else if (s.phase === 'board') tags.push(p.is_cpu ? '<span class="badge ok">🔒 ベット準備済</span>' : '<span class="badge">ベット選択中</span>');
+            else if (p.bet > 0) tags.push(`<span class="badge">賭け ${p.bet}</span>`);
+          }
+          if (s.phase === 'results' && p.in_round) tags.push(statusBadge(p.public_result, p.folded));
+        }
+        return `<li class="player ${p.id === 'me' ? 'me' : ''} ${p.eliminated ? 'eliminated' : ''}">
+          <div class="avatar" style="background:${avatarColor(p.id)}">${p.is_cpu ? '🤖' : 'あ'}</div>
+          <div class="player-main"><div class="player-name">${esc(p.name)}</div><div class="player-tags">${tags.join('')}</div></div>
+        </li>`;
+      }).join('');
+      return `<section class="panel">
+        <div class="panel-title"><span>対戦テーブル</span><span class="badge"><span class="dot on"></span>${s.players.length} 人卓</span></div>
+        <ul class="players">${items}</ul>
+      </section>`;
+    }
+
+    function settingsPanelHtml(s) {
+      const rate = s.lie_rate_override === null || s.lie_rate_override === undefined
+        ? 'default' : String(Math.round(s.lie_rate_override * 100));
+      const mr = s.max_rounds ? String(s.max_rounds) : '0';
+      return `<section class="panel">
+        <div class="panel-title"><span>設定・クイック切替</span></div>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <div class="note" style="font-size:12px">難易度（押すと新しいラウンドを開始）</div>
+          <div class="actions" style="gap:6px">
+            <button class="ghost small ${s.difficulty === 'easy' ? 'active' : ''}" onclick="startNextRound('easy')" style="${s.difficulty === 'easy' ? 'border-color:var(--ok);color:var(--ok)' : ''}">🟢 初級</button>
+            <button class="ghost small ${s.difficulty === 'normal' ? 'active' : ''}" onclick="startNextRound('normal')" style="${s.difficulty === 'normal' ? 'border-color:var(--gold);color:var(--gold)' : ''}">🟡 中級</button>
+            <button class="ghost small ${s.difficulty === 'hard' ? 'active' : ''}" onclick="startNextRound('hard')" style="${s.difficulty === 'hard' ? 'border-color:var(--danger);color:var(--danger)' : ''}">🔴 上級</button>
+          </div>
+          ${s.mode === 'battle' ? `<label class="lie-rate">CPU人数
+            <select onchange="changeCpuCount(this.value)">
+              <option value="1" ${s.cpuCount === 1 ? 'selected' : ''}>1体（1対1）</option>
+              <option value="2" ${s.cpuCount === 2 ? 'selected' : ''}>2体（3人卓・推奨）</option>
+            </select></label>` : ''}
+          <label class="lie-rate">AIアシスト
+            <select onchange="changeAiMode(this.value)">
+              <option value="fake" ${s.ai_mode === 'fake' ? 'selected' : ''}>🤥 フェイクあり（論文仕様）</option>
+              <option value="honest" ${s.ai_mode === 'honest' ? 'selected' : ''}>😇 常に正直</option>
+              <option value="off" ${s.ai_mode === 'off' ? 'selected' : ''}>🚫 なし</option>
+            </select></label>
+          ${s.ai_mode === 'fake' ? `<label class="lie-rate">嘘の確率（次Rから）
+            <select onchange="changeLieRate(this.value)">
+              <option value="default" ${rate === 'default' ? 'selected' : ''}>既定（初25/中35/上50%）</option>
+              ${[0, 25, 50, 75, 100].map(v => `<option value="${v}" ${rate === String(v) ? 'selected' : ''}>${v}%</option>`).join('')}
+            </select></label>` : ''}
+          ${s.mode === 'battle' ? `<label class="lie-rate">終了ラウンド
+            <select onchange="changeMaxRounds(this.value)">
+              <option value="0" ${mr === '0' ? 'selected' : ''}>無制限</option>
+              ${[3, 5, 10].map(v => `<option value="${v}" ${mr === String(v) ? 'selected' : ''}>${v} ラウンド</option>`).join('')}
+            </select></label>` : ''}
+          <button class="gold-btn small" style="margin-top:4px" onclick="startNextRound('easy', true)">📄 論文の例題（図1・図3）</button>
+        </div>
+      </section>`;
+    }
+
+    function rulesDiagrams() {
+      const g = l => ({ id: -1, label: l, kind: 'generic' });
+      const d = (name, topology, main, side) => `<div class="rules-bd"><b>${name}</b>${blockDiagramSvg(topology, main.map(g), side.map(g), { small: true })}</div>`;
+      return d('初級（直列） G = A·B·C·D·E', 'series', ['A', 'B', 'C', 'D', 'E'], [])
+        + d('中級（並列） G = A·B·E·(C+D)', 'parallel', ['A', 'B', 'E'], ['C', 'D'])
+        + d('上級（フィードバック） G = F/(1+F·H)', 'feedback', ['A', 'B', 'C', 'D'], ['H']);
+    }
+
+    function rulesHtml() {
+      const open = histOpen.has('rules') ? 'open' : '';
+      return `<section class="panel">
+        <details class="rules" ${open} ontoggle="onToggle(this, 'rules')">
+          <summary><span>ルール</span><span class="note"><span class="lbl-open">開く</span><span class="lbl-close">閉じる</span></span></summary>
+          <div class="rules-body">
+            <ol>
+              <li>手札2枚から<b>最低1枚以上</b>を使い、場札5枚と合わせて<b>5枚</b>を選ぶ。</li>
+              <li><b>失格条件</b>：不安定極が残る<b>発散</b>、分子次数 &gt; 分母次数の<b>インプロパー</b>（上級では F・H 間の不安定相殺による<b>内部不安定</b>や <b>非良設定</b>・<b>限界安定</b> も失格）。</li>
+              <li><b>勝敗条件</b>：定常値 G(0) が目標値 1 に近い方が上位。<b>合格圏 1±0.05（0.95〜1.05）</b>内同士は <b>±2% 整定時間が短い（速い）方</b>が勝ち！</li>
+              <li><b>秘密ベット（CPU対戦）</b>：初期 100🪙・アンティ 10🪙。場公開後に自信度で秘密ベット（+0/+10/+20）して一斉公開。相手にレイズされたときのみコールかフォールドを選べます。</li>
+              <li><b>フェイクアシスト</b>：一定確率（初級25%・中級35%・上級50%）で発散・インプロパー等の罠を混ぜます。必ず自分で検算しましょう！</li>
+            </ol>
+            ${rulesDiagrams()}
+            <div class="legend">
+              ${Object.entries(KIND).map(([k, v]) => `<span><i style="background:var(--k-${k})"></i>${v.name}</span>`).join('')}
+            </div>
+          </div>
+        </details>
+      </section>`;
+    }
+
+    function aiBadge(ai) {
+      if (!ai || !ai.lie) return '';
+      if (ai.saw_through) return ' <span class="badge ok">🕵 見破り</span>';
+      return ai.followed ? ' <span class="badge danger">🤥 騙された</span>' : '';
+    }
+
+    function historyHtml(s) {
+      if (!s.history || !s.history.length) return '';
+      const items = s.history.slice().reverse().map(h => {
+        const key = 'r' + h.round;
+        const players = (h.players || []).map(p => `
+          <div class="hist-player">
+            <div class="hist-player-head"><b>${esc(p.name)}${aiBadge(p.ai)}${typeof p.chip_delta === 'number' ? ` <span class="badge">${p.chip_delta >= 0 ? '+' : ''}${p.chip_delta}🪙</span>` : ''}</b><span>${statusBadge(p.result, p.folded)} <span class="num">${fmtVal(p.result)}</span></span></div>
+            <div class="cards mini-row">${(p.selected || []).map(c => cardHtml(c, { mini: true, culprit: ((p.result && p.result.culprit_ids) || []).includes(c.id), special: (p.special_ids || []).includes(c.id), tag: (TOPO[h.topology] || TOPO.series).tag })).join('') || '<span class="note">（選択なし）</span>'}</div>
+          </div>`).join('');
+        return `<details class="hist" ${histOpen.has(key) ? 'open' : ''} ontoggle="onToggle(this, '${key}')">
+          <summary><span class="r">R${esc(h.round)}</span><span class="w">🏆 ${esc(h.winner)}</span><span class="chev">›</span></summary>
+          <div class="hist-body">
+            <div class="hist-label">場</div>
+            <div class="cards mini-row">${(h.board || []).map(c => cardHtml(c, { mini: true })).join('')}</div>
+            ${players}
+          </div>
+        </details>`;
+      }).join('');
+      return `<section class="panel"><div class="panel-title"><span>履歴</span><span class="badge">${s.history.length} ラウンド</span></div>${items}</section>`;
+    }
+
+    // URL パラメータによるダイレクト起動対応（例: ?mode=practice&diff=easy / ?example=paper）
+    (function initFromQuery() {
+      const q = new URLSearchParams(location.search);
+      const diff = q.get('diff');
+      if (diff && ['easy', 'normal', 'hard'].includes(diff)) {
+        setupDiff = diff;
+        const radio = document.querySelector(`input[name="setupDiff"][value="${diff}"]`);
+        if (radio) radio.checked = true;
+      }
+      if (q.get('example') === 'paper') {
+        launchPaperExample();
+      } else if (q.get('mode') === 'practice' || q.get('mode') === 'battle') {
+        launchApp(q.get('mode'), { difficulty: setupDiff });
+      }
+    })();
+  </script>
+</body>
+
+</html>
