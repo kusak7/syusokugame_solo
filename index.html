@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#0b1220">
-  <title>収束バトル — 制御工学カードゲーム（1人用体験版）</title>
+  <title>収束バトル — 制御工学カードゲーム（1人用）</title>
   <style>
     /* ==========================================================
        デザイントークン（複数人版 client.html と完全統一）
@@ -776,7 +776,7 @@
     <div id="setup" class="setup">
       <div class="setup-card">
         <div class="setup-cards" id="setupCards"></div>
-        <div class="tag">CONVERGENCE BATTLE · SOLO DEMO</div>
+        <div class="tag">CONVERGENCE BATTLE · SOLO</div>
         <h1>収束バトル</h1>
         <p class="lead">
           伝達関数のカードを5枚組み合わせて、ステップ応答の最終値を <b style="color:var(--text)">1</b> に速く正確に収束させろ。<br>
@@ -810,7 +810,7 @@
               <span class="badge gold">秘密ベットあり</span>
             </div>
             <div class="mc-desc">
-              完全ルールを1人で体験！CPU 2体と<b>秘密ベット・コール／フォールド・チップ精算</b>で駆け引きしながら勝負します。
+              CPU 2体と<b>秘密ベット・コール／フォールド・チップ精算</b>で駆け引きしながら勝負します。
             </div>
             <div class="mc-cta">CPU対戦を始める →</div>
           </button>
@@ -818,8 +818,8 @@
 
         <div class="paper-strip">
           <div class="ps-text">
-            <b>📄 例題を体験</b><br>
-            「見かけ上 G(0)=1 に見える不安定極の罠（フェイクアシスト）」をそのまま体験できます。
+            <b>🤖 フェイクアシストを体験（例題）</b><br>
+            見かけ上 G(0)=1 に見える不安定極の罠（フェイクアシスト）をそのまま体験できます。
           </div>
           <button class="gold-btn small" onclick="launchPaperExample()">例題をプレイ →</button>
         </div>
@@ -1477,7 +1477,7 @@
           </button>
         </div>
         <div class="actions" style="margin-top:10px">
-          <button class="gold-btn small" onclick="startNextRound('easy', true)">📄 論文の例題（図1・図3）をプレイ</button>
+          <button class="gold-btn small" onclick="startNextRound('easy', true)">🤖 フェイクアシストの例題をプレイ</button>
           ${s.mode === 'practice'
             ? `<button class="ghost small" onclick="switchMode('battle')">⚔️ CPU対戦（秘密ベットあり）も試す</button>`
             : `<button class="ghost small" onclick="resetAndStart()">🔄 チップ・履歴をリセット</button>`}
@@ -1773,7 +1773,7 @@
     function tableHtml(s) {
       const choosing = s.phase === 'select' && s.me.in_round && !s.my_result && !s.me.folded;
       const paperBanner = (s.is_paper_example && s.phase !== 'results')
-        ? `<div class="callout paper"><span>📄</span><span><b>論文（図1・図3）の例題ラウンド</b>：画面下部の「🤖 AI の提案を見る」を開くと、見かけ上 G(0)=1 に見えるフェイクアシストの罠を確認できます。</span></div>`
+        ? `<div class="callout paper"><span>🤖</span><span><b>フェイクアシストの例題ラウンド</b>：画面下部の「🤖 AI の提案を見る」を開くと、見かけ上 G(0)=1 に見えるフェイクアシストの罠を確認できます。</span></div>`
         : '';
 
       const boardZone = (s.board && s.board.length)
@@ -2123,7 +2123,7 @@
             </select></label>` : ''}
           <label class="lie-rate">AIアシスト
             <select onchange="changeAiMode(this.value)">
-              <option value="fake" ${s.ai_mode === 'fake' ? 'selected' : ''}>🤥 フェイクあり（論文仕様）</option>
+              <option value="fake" ${s.ai_mode === 'fake' ? 'selected' : ''}>🤥 フェイクあり（標準）</option>
               <option value="honest" ${s.ai_mode === 'honest' ? 'selected' : ''}>😇 常に正直</option>
               <option value="off" ${s.ai_mode === 'off' ? 'selected' : ''}>🚫 なし</option>
             </select></label>
@@ -2137,7 +2137,7 @@
               <option value="0" ${mr === '0' ? 'selected' : ''}>無制限</option>
               ${[3, 5, 10].map(v => `<option value="${v}" ${mr === String(v) ? 'selected' : ''}>${v} ラウンド</option>`).join('')}
             </select></label>` : ''}
-          <button class="gold-btn small" style="margin-top:4px" onclick="startNextRound('easy', true)">📄 論文の例題（図1・図3）</button>
+          <button class="gold-btn small" style="margin-top:4px" onclick="startNextRound('easy', true)">🤖 フェイクアシストの例題</button>
         </div>
       </section>`;
     }
