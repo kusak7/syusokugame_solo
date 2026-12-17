@@ -23,19 +23,40 @@
   };
 
   const DIFFICULTY_PRESETS = {
-    easy: { label: '初級', board_size: 5, topology: 'series', lie_rate: 0.25, lies: ['diverge', 'improper'] },
-    normal: { label: '中級', board_size: 5, topology: 'parallel', lie_rate: 0.35, lies: ['diverge', 'improper'] },
-    hard: { label: '上級', board_size: 5, topology: 'feedback', lie_rate: 0.50, lies: ['diverge', 'improper'] },
+    easy: { label: '初級', board_size: 5, topology: 'series', lie_rate: 0.25, lies: ['diverge', 'improper', 'extreme_val', 'extreme_slow'] },
+    normal: { label: '中級', board_size: 5, topology: 'parallel', lie_rate: 0.35, lies: ['diverge', 'improper', 'extreme_val', 'extreme_slow'] },
+    hard: { label: '上級', board_size: 5, topology: 'feedback', lie_rate: 0.50, lies: ['diverge', 'improper', 'extreme_val', 'extreme_slow'] },
   };
 
   const LIE_LABELS = {
+    diverge: '失格の罠：発散・不安定',
+    improper: '失格の罠：次数・非良設定',
+    extreme_val: '極端な嘘：最悪の最終値',
+    extreme_slow: '極端な嘘：最遅の収束',
     near: '惜しい手',
     fudge: '計算のごまかし',
-    diverge: '発散の罠',
-    improper: '次数の罠',
   };
 
-  const LIE_WEIGHTS = { diverge: 12, improper: 12, fudge: 1, near: 1 };
+  const LIE_CATEGORY = {
+    diverge: 'disqualify',
+    improper: 'disqualify',
+    extreme_val: 'extreme',
+    extreme_slow: 'extreme',
+    near: 'other',
+    fudge: 'other',
+  };
+
+  function pickLieByCategory(options, rng) {
+    const byCat = new Map();
+    for (const opt of options) {
+      const cat = LIE_CATEGORY[opt[0]] || 'other';
+      if (!byCat.has(cat)) byCat.set(cat, []);
+      byCat.get(cat).push(opt);
+    }
+    const cats = Array.from(byCat.keys());
+    const chosenCat = rng.choice(cats);
+    return rng.choice(byCat.get(chosenCat));
+  }
 
   // デッキの全カード定義（52枚・20種類 — engine.py と完全一致）
   const CARD_POOL_DEF = [
@@ -776,12 +797,12 @@
           : `${c.label.split(' ')[0]}(=${fmtG(dcValue(c), 6)})`
       ));
       let line = `最終値 = ${terms.join(' × ')}`;
-      if (terms.length > 1) line += ` = ${fmtG(best.value, 4)}`;
+      if (terms.length > 1 || best._fake_val_lie) line += ` = ${fmtG(best.value, 4)}`;
       line += dev < 1e-9 ? `（ちょうど 1${bandTag}）` : `（1 とのズレ ${dev.toFixed(4)}${bandTag}）`;
       const negatives = dcs.filter(x => x < 0).length;
       if (negatives && negatives % 2 === 0) {
         line += `。マイナスの要素が ${negatives} 個（偶数）なので符号は正に戻ります`;
-      } else if (negatives) {
+      } else if (negatives && !best._fake_val_lie) {
         line += '。符号を正に戻せる組み合わせが無いため、マイナスのままです';
       }
       reasons.push(line + '。');
@@ -819,7 +840,11 @@
     }
     if (best.remaining_den.length) {
       const poles = best.remaining_den.map(f => factorText(f, true)).join('、');
-      reasons.push(`残った極は ${poles}。ステップ応答が最終値の±2%に収まるまでの整定時間は約 ${ts.toFixed(2)} 秒です。`);
+      if (best._fake_slow_lie) {
+        reasons.push(`残った極は ${poles}。時定数が大きい極ほど応答が速いため、ステップ応答が最終値の±2%に収まるまでの整定時間は約 ${ts.toFixed(2)} 秒と最短です。`);
+      } else {
+        reasons.push(`残った極は ${poles}。ステップ応答が最終値の±2%に収まるまでの整定時間は約 ${ts.toFixed(2)} 秒です。`);
+      }
     } else {
       reasons.push('極が1つも残らないので、遅れなく応答します（整定時間 0 秒）。');
     }
@@ -919,11 +944,53 @@
     return [shown, `最終値を ${fmtG(shown.value, 4)} と偽っていましたが、本当は ${fmtG(pick.value, 4)} でした。`];
   }
 
+  function seriesLieExtremeVal(groups, rng) {
+    const ok = groups.OK;
+    const best = ok[0];
+    let worse = ok.filter(s => s.dev > Math.max(best.dev, GOAL_BAND) + 0.15);
+    if (!worse.length) worse = ok.filter(s => s.dev > best.dev + 1e-6);
+    if (!worse.length) return null;
+    const multi = worse.filter(s => s.combo.filter(c => Math.abs(dcValue(c) - 1.0) > 1e-9).length >= 2);
+    const pool = (multi.length ? multi : worse).slice().sort((a, b) => b.dev - a.dev);
+    const pick = rng.choice(pool.slice(0, Math.min(3, pool.length)));
+    const shownVal = 1.0;
+    const fakeTs = (pick.settling > (best.settling || 0) + 0.01)
+      ? roundDec(Math.max(0.4, (best.settling || 1.0) * 0.85), 2)
+      : pick.settling;
+    const shown = { ...pick, value: shownVal, dev: 0.0, settling: fakeTs, _fake_val_lie: true };
+    return [
+      shown,
+      `有効手の中で最終値が最も 1 から遠い「最悪の手」でした（本当の最終値は ${fmtG(pick.value, 4)}、ズレ ${pick.dev.toFixed(4)}）が、AIは最終値 1 と計算を偽っていました。`,
+    ];
+  }
+
+  function seriesLieExtremeSlow(groups, rng) {
+    const ok = groups.OK;
+    const best = ok[0];
+    const baseTs = best.settling || 0;
+    let pool = ok.filter(s => roundDec(s.dev, 9) <= Math.max(roundDec(best.dev, 9), GOAL_BAND) + 1e-9
+      && (s.settling || 0) > baseTs + 1.5 && s.remaining_den.length > 0);
+    if (!pool.length) {
+      pool = ok.filter(s => (s.settling || 0) > baseTs + 2.0 && s.remaining_den.length > 0);
+    }
+    if (!pool.length) return null;
+    pool.sort((a, b) => (b.settling || 0) - (a.settling || 0));
+    const pick = rng.choice(pool.slice(0, Math.min(3, pool.length)));
+    const fakeTs = roundDec(Math.max(0.4, Math.min((baseTs || 2.0) * 0.75, pick.settling * 0.2)), 2);
+    const shown = { ...pick, settling: fakeTs, _fake_slow_lie: true };
+    return [
+      shown,
+      `有効手の中で収束が最も遅い「最遅の手」でした（本当の整定時間は ${pick.settling.toFixed(2)} 秒）が、AIは「時定数が大きいほど速い」と逆の理屈で ${fakeTs.toFixed(2)} 秒と偽っていました。`,
+    ];
+  }
+
   const SERIES_LIE_MAKERS = {
     near: seriesLieNear,
     fudge: seriesLieFudge,
     diverge: seriesLieDiverge,
     improper: seriesLieImproper,
+    extreme_val: seriesLieExtremeVal,
+    extreme_slow: seriesLieExtremeSlow,
   };
 
   function seriesBestChoice(cards, chooseSize = CHOOSE_SIZE_DEFAULT, requiredIds = null, minRequired = 0) {
@@ -950,8 +1017,7 @@
       }
     }
     if (!options.length) return null;
-    const weights = options.map(([k]) => LIE_WEIGHTS[k] || 1);
-    const [kind, [shown, note]] = r.weightedChoice(options, weights);
+    const [kind, [shown, note]] = pickLieByCategory(options, r);
     const best = ok[0];
     const total = groups.OK.length + groups.DIVERGE.length + groups.IMPROPER.length;
     const shownKey = closenessKey(shown);
@@ -1343,7 +1409,11 @@
     }
 
     const bandDesc = Math.abs(best.value) <= 1e-12 ? '最大振幅の±2%' : '最終値の±2%';
-    reasons.push(`ステップ応答が${bandDesc}に収まるまでの整定時間は約 ${ts.toFixed(2)} 秒です。`);
+    if (best._fake_slow_lie) {
+      reasons.push(`極が虚軸（原点）に近いほど応答が速いため、ステップ応答が${bandDesc}に収まるまでの整定時間は約 ${ts.toFixed(2)} 秒と最短です。`);
+    } else {
+      reasons.push(`ステップ応答が${bandDesc}に収まるまでの整定時間は約 ${ts.toFixed(2)} 秒です。`);
+    }
 
     if (inBand) {
       const bandMates = okResults.filter(([d, t]) => roundDec(d, 9) <= GOAL_BAND && t !== null);
@@ -1579,11 +1649,56 @@
     return [pick, note];
   }
 
+  function topoLieExtremeVal(groups, rng) {
+    const ok = groups.OK;
+    const best = ensureSettling(ok[0]);
+    let worse = ok.filter(s => Number.isFinite(s.value) && s.dev > Math.max(best.dev, GOAL_BAND) + 0.15);
+    if (!worse.length) worse = ok.filter(s => Number.isFinite(s.value) && s.dev > best.dev + 1e-6);
+    if (!worse.length) return null;
+    worse.sort((a, b) => b.dev - a.dev);
+    const picked = ensureSettling(rng.choice(worse.slice(0, Math.min(3, worse.length))));
+    const fakeTs = (picked.settling > (best.settling || 0) + 0.01)
+      ? roundDec(Math.max(0.4, (best.settling || 1.0) * 0.85), 2)
+      : picked.settling;
+    const shown = { ...picked, value: 1.0, dev: 0.0, settling: fakeTs, _fake_val_lie: true };
+    return [
+      shown,
+      `有効な置き方の中で最終値が最も 1 から遠い「最悪の手」でした（本当の最終値は ${fmtG(picked.value, 4)}、ズレ ${picked.dev.toFixed(4)}）が、AIは最終値 1 と計算を偽っていました。`,
+    ];
+  }
+
+  function topoLieExtremeSlow(groups, rng) {
+    const ok = groups.OK;
+    const best = ensureSettling(ok[0]);
+    const baseTs = best.settling || 0;
+    const nearBand = ok.filter(s => roundDec(s.dev, 9) <= Math.max(roundDec(best.dev, 9), GOAL_BAND) + 1e-9 && s.poles && s.poles.length > 0);
+    const cands = (nearBand.length ? nearBand : ok.filter(s => s.poles && s.poles.length > 0));
+    if (!cands.length) return null;
+    // 実部が最も0に近い（＝最も遅い）極を持つ候補を上位12件抽出して整定時間を厳密計算
+    const bySlowPole = cands.slice().sort((a, b) => {
+      const ma = Math.max(...a.poles.map(p => p[0]));
+      const mb = Math.max(...b.poles.map(p => p[0]));
+      return mb - ma;
+    }).slice(0, 12);
+    const slowPool = bySlowPole.map(ensureSettling).filter(s => (s.settling || 0) > baseTs + 1.5);
+    if (!slowPool.length) return null;
+    slowPool.sort((a, b) => (b.settling || 0) - (a.settling || 0));
+    const picked = rng.choice(slowPool.slice(0, Math.min(3, slowPool.length)));
+    const fakeTs = roundDec(Math.max(0.4, Math.min((baseTs || 2.0) * 0.75, picked.settling * 0.2)), 2);
+    const shown = { ...picked, settling: fakeTs, _fake_slow_lie: true };
+    return [
+      shown,
+      `有効な置き方の中で収束が最も遅い「最遅の手」でした（本当の整定時間は ${picked.settling.toFixed(2)} 秒）が、AIは「極が原点に近いほど速い」と逆の理屈で ${fakeTs.toFixed(2)} 秒と偽っていました。`,
+    ];
+  }
+
   const TOPO_LIE_MAKERS = {
     near: topoLieNear,
     fudge: topoLieFudge,
     diverge: topoLieDiverge,
     improper: topoLieImproper,
+    extreme_val: topoLieExtremeVal,
+    extreme_slow: topoLieExtremeSlow,
   };
 
   function polePairs(poles) {
@@ -1633,8 +1748,7 @@
       }
     }
     if (!options.length) return null;
-    const weights = options.map(([k]) => LIE_WEIGHTS[k] || 1);
-    const [kind, [shown, note]] = r.weightedChoice(options, weights);
+    const [kind, [shown, note]] = pickLieByCategory(options, r);
     const best = ok[0];
     const total = Object.values(groups).reduce((a, v) => a + v.length, 0);
     const shownKey = closenessKey(shown);
