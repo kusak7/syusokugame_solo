@@ -75,7 +75,7 @@
 
   class LocalRoom {
     constructor() {
-      this.mode = 'practice';        // 'practice' (CPUなし) | 'battle' (CPU対戦)
+      this.mode = 'battle';          // 'battle' (CPU対戦・標準) | 'practice' (CPUなし)
       this.cpuCount = 2;             // 1 | 2 (battle モード時)
       this.phase = 'lobby';          // 'lobby' | 'board' | 'select' | 'results'
       this.difficulty = 'easy';      // 'easy' | 'normal' | 'hard'
@@ -668,7 +668,7 @@
               this.carry_over = 0;
               summary += ` / 繰越 ${carry} 🪙 を生存者 ${alive[0].name} が獲得`;
             }
-          } else if (endReason === 'max_rounds') {
+          } else if (endReason === 'max_rounds' || endReason === 'player_eliminated') {
             const alive = Object.values(this.players).filter(p => !p.eliminated && p.chips > 0).sort((a, b) => b.chips - a.chips);
             if (alive.length) {
               const carry = this.carry_over;
@@ -793,6 +793,8 @@
       const pool = Object.values(this.players);
       const alive = pool.filter(p => !p.eliminated && p.chips > 0);
       if (pool.length && alive.length === 0) return 'all_eliminated';
+      const me = this.players.me;
+      if (me && (me.eliminated || me.chips <= 0)) return 'player_eliminated';
       if (pool.length >= 2 && alive.length <= 1) return 'last_standing';
       if (this.max_rounds !== null && this.round >= this.max_rounds) return 'max_rounds';
       return null;
