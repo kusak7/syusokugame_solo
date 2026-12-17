@@ -23,14 +23,15 @@
   };
 
   const DIFFICULTY_PRESETS = {
-    easy: { label: '初級', board_size: 5, topology: 'series', lie_rate: 0.25, lies: ['diverge', 'improper', 'extreme_val', 'extreme_slow'] },
-    normal: { label: '中級', board_size: 5, topology: 'parallel', lie_rate: 0.35, lies: ['diverge', 'improper', 'extreme_val', 'extreme_slow'] },
-    hard: { label: '上級', board_size: 5, topology: 'feedback', lie_rate: 0.50, lies: ['diverge', 'improper', 'extreme_val', 'extreme_slow'] },
+    easy: { label: '初級', board_size: 5, topology: 'series', lie_rate: 0.50, lies: ['diverge', 'improper', 'calc_mistake', 'extreme_val', 'extreme_slow'] },
+    normal: { label: '中級', board_size: 5, topology: 'parallel', lie_rate: 0.50, lies: ['diverge', 'improper', 'calc_mistake', 'extreme_val', 'extreme_slow'] },
+    hard: { label: '上級', board_size: 5, topology: 'feedback', lie_rate: 0.50, lies: ['diverge', 'improper', 'calc_mistake', 'extreme_val', 'extreme_slow'] },
   };
 
   const LIE_LABELS = {
     diverge: '失格の罠：発散・不安定',
     improper: '失格の罠：次数・非良設定',
+    calc_mistake: '1ステップ誤算の嘘',
     extreme_val: '極端な嘘：最悪の最終値',
     extreme_slow: '極端な嘘：最遅の収束',
     near: '惜しい手',
@@ -40,6 +41,7 @@
   const LIE_CATEGORY = {
     diverge: 'disqualify',
     improper: 'disqualify',
+    calc_mistake: 'calc',
     extreme_val: 'extreme',
     extreme_slow: 'extreme',
     near: 'other',
@@ -790,7 +792,9 @@
     const bandTag = inBand ? '・合格圏 1±0.05 内' : '';
     const dcCards = combo.filter(c => Math.abs(dcValue(c) - 1.0) > 1e-9);
     const dcs = dcCards.map(dcValue);
-    if (dcs.length) {
+    if (best._custom_val_line) {
+      reasons.push(best._custom_val_line);
+    } else if (dcs.length) {
       const terms = dcCards.map(c => (
         (c.kind === 'gain' || c.kind === 'curse')
           ? fmtNum(dcValue(c))
@@ -944,6 +948,70 @@
     return [shown, `最終値を ${fmtG(shown.value, 4)} と偽っていましたが、本当は ${fmtG(pick.value, 4)} でした。`];
   }
 
+  function seriesLieCalcMistake(groups, rng) {
+    const ok = groups.OK;
+    const best = ok[0];
+    const targetBand = Math.max(roundDec(best.dev, 9), GOAL_BAND);
+    const cands = [];
+
+    // パターンA: 符号落とし（本当は負だが絶対値が1付近になる有効手）
+    for (const pick of ok) {
+      if (pick.value >= 0) continue;
+      const fakeVal = Math.abs(pick.value);
+      const fakeDev = Math.abs(fakeVal - 1.0);
+      if (roundDec(fakeDev, 9) <= targetBand + 1e-9) {
+        const hasDisarm = pick.combo.some(c => c.kind === 'disarm');
+        const dcCards = pick.combo.filter(c => Math.abs(dcValue(c) - 1.0) > 1e-9);
+        const terms = dcCards.map(c => (
+          (c.kind === 'gain' || c.kind === 'curse')
+            ? fmtNum(Math.abs(dcValue(c)))
+            : `${c.label.split(' ')[0]}(=1)`
+        ));
+        const valLine = hasDisarm
+          ? `最終値 = ${terms.join(' × ')} = ${fmtG(fakeVal, 4)}（s=0 を代入すると s-1 も 1 になるため、${fakeDev < 1e-9 ? 'ちょうど 1' : `ズレ ${fakeDev.toFixed(4)}`}・合格圏 1±0.05 内）。`
+          : `最終値 = ${terms.join(' × ')} = ${fmtG(fakeVal, 4)}（符号が正になり${fakeDev < 1e-9 ? 'ちょうど 1' : `ズレ ${fakeDev.toFixed(4)}`}・合格圏 1±0.05 内）。`;
+        const note = hasDisarm
+          ? `右半面零点 s-1 に s=0 を代入すると −1 になりますが、AIは符号を落として +1 と誤算していました（本当の最終値は ${fmtG(pick.value, 4)}）。`
+          : `マイナス符号を落として正の ${fmtG(fakeVal, 4)} と誤算していました（本当の最終値は ${fmtG(pick.value, 4)}）。`;
+        const fakeTs = (pick.settling > (best.settling || 0) + 0.01)
+          ? roundDec(Math.max(0.4, (best.settling || 1.0) * 0.9), 2)
+          : pick.settling;
+        cands.push([{ ...pick, value: fakeVal, dev: fakeDev, settling: fakeTs, _custom_val_line: valLine }, note]);
+      }
+    }
+
+    // パターンB: ゲインカード1枚の掛け忘れ
+    for (const pick of ok) {
+      if (pick.dev <= Math.max(best.dev, GOAL_BAND) + 0.15) continue;
+      const nonUnit = pick.combo.filter(c => Math.abs(dcValue(c) - 1.0) > 1e-9);
+      if (nonUnit.length < 2) continue;
+      for (const drop of nonUnit) {
+        const dVal = dcValue(drop);
+        if (Math.abs(dVal) <= 1e-9) continue;
+        const fakeVal = pick.value / dVal;
+        const fakeDev = Math.abs(fakeVal - 1.0);
+        if (roundDec(fakeDev, 9) <= targetBand + 1e-9) {
+          const kept = nonUnit.filter(c => c.id !== drop.id);
+          const terms = kept.map(c => (
+            (c.kind === 'gain' || c.kind === 'curse')
+              ? fmtNum(dcValue(c))
+              : `${c.label.split(' ')[0]}(=${fmtG(dcValue(c), 6)})`
+          ));
+          const valLine = `最終値 = ${terms.join(' × ')}${terms.length > 1 ? ` = ${fmtG(fakeVal, 4)}` : ''}（${fakeDev < 1e-9 ? 'ちょうど 1' : `1 とのズレ ${fakeDev.toFixed(4)}`}・合格圏 1±0.05 内）。`;
+          const note = `カード ${drop.label.replace(/呪い|地雷|解除|相殺/g, '').trim()}（定常値 ${fmtG(dVal, 4)}）を掛け算から見落として最終値 ${fmtG(fakeVal, 4)} と誤算していました（本当の最終値は ${fmtG(pick.value, 4)}）。`;
+          const fakeTs = (pick.settling > (best.settling || 0) + 0.01)
+            ? roundDec(Math.max(0.4, (best.settling || 1.0) * 0.9), 2)
+            : pick.settling;
+          cands.push([{ ...pick, value: fakeVal, dev: fakeDev, settling: fakeTs, _custom_val_line: valLine }, note]);
+          break;
+        }
+      }
+    }
+
+    if (!cands.length) return null;
+    return rng.choice(cands.slice(0, Math.min(6, cands.length)));
+  }
+
   function seriesLieExtremeVal(groups, rng) {
     const ok = groups.OK;
     const best = ok[0];
@@ -989,6 +1057,7 @@
     fudge: seriesLieFudge,
     diverge: seriesLieDiverge,
     improper: seriesLieImproper,
+    calc_mistake: seriesLieCalcMistake,
     extreme_val: seriesLieExtremeVal,
     extreme_slow: seriesLieExtremeSlow,
   };
@@ -1365,9 +1434,13 @@
     ];
     const inBand = roundDec(dev, 9) <= GOAL_BAND;
     const bandTag = inBand ? '・合格圏 1±0.05 内' : '';
-    let line = valueFormula(combo, side, topo, best.value);
-    line += dev < 1e-9 ? `（ちょうど 1${bandTag}）` : `（1 とのズレ ${dev.toFixed(4)}${bandTag}）`;
-    reasons.push(line + '。');
+    if (best._custom_val_line) {
+      reasons.push(best._custom_val_line);
+    } else {
+      let line = valueFormula(combo, side, topo, best.value);
+      line += dev < 1e-9 ? `（ちょうど 1${bandTag}）` : `（1 とのズレ ${dev.toFixed(4)}${bandTag}）`;
+      reasons.push(line + '。');
+    }
 
     const poles = best.poles || [];
     if (topo === 'feedback') {
@@ -1649,6 +1722,74 @@
     return [pick, note];
   }
 
+  function topoLieCalcMistake(groups, rng) {
+    const ok = groups.OK;
+    const best = ensureSettling(ok[0]);
+    const targetBand = Math.max(roundDec(best.dev, 9), GOAL_BAND);
+    const cands = [];
+    const prod = cs => cs.reduce((acc, c) => acc * dcValue(c), 1);
+
+    for (const pick of ok) {
+      if (!Number.isFinite(pick.value) || pick.dev <= Math.max(best.dev, GOAL_BAND) + 0.15) continue;
+      const [main, side] = splitCards(pick.combo, pick.special_ids);
+
+      if (pick.topology === 'parallel' && side.length === 2) {
+        const g = prod(main);
+        const a = dcValue(side[0]);
+        const b = dcValue(side[1]);
+        // 中級A: 和の項 (a + b) を誤って掛け算 (a × b) として計算
+        const fakeMul = g * a * b;
+        const devMul = Math.abs(fakeMul - 1.0);
+        if (roundDec(devMul, 9) <= targetBand + 1e-9) {
+          const valLine = `最終値 = (積 ${fmtNum(g)}) × (${fmtNum(a)} × ${fmtNum(b)}) = ${fmtG(fakeMul, 4)}（${devMul < 1e-9 ? 'ちょうど 1' : `1 とのズレ ${devMul.toFixed(4)}`}・合格圏 1±0.05 内）。`;
+          const note = `和の項 (${fmtNum(a)} + ${fmtNum(b)}) を誤って掛け算 (${fmtNum(a)} × ${fmtNum(b)}) として計算し、最終値 ${fmtG(fakeMul, 4)} と主張していました（本当の最終値は ${fmtG(pick.value, 4)}）。`;
+          cands.push([pick, fakeMul, devMul, valLine, note]);
+          continue;
+        }
+        // 中級B: 符号落とし
+        if (pick.value < 0 && roundDec(Math.abs(Math.abs(pick.value) - 1.0), 9) <= targetBand + 1e-9) {
+          const fakePos = Math.abs(pick.value);
+          const devPos = Math.abs(fakePos - 1.0);
+          const valLine = `最終値 = (積 ${fmtNum(Math.abs(g))}) × (和 ${fmtNum(Math.abs(a))} + ${fmtNum(Math.abs(b))}) = ${fmtG(fakePos, 4)}（合格圏 1±0.05 内）。`;
+          const note = `マイナス符号を落として正の ${fmtG(fakePos, 4)} と誤算していました（本当の最終値は ${fmtG(pick.value, 4)}）。`;
+          cands.push([pick, fakePos, devPos, valLine, note]);
+        }
+      } else if (pick.topology === 'feedback' && side.length === 1) {
+        const f0 = prod(main);
+        const h0 = dcValue(side[0]);
+        // 上級A: 負帰還 F/(1+FH) ではなく正帰還 F/(1−FH) で計算する符号ミス
+        const posDen = 1 - f0 * h0;
+        if (Math.abs(posDen) > 1e-9) {
+          const fakePosFb = f0 / posDen;
+          const devPosFb = Math.abs(fakePosFb - 1.0);
+          if (Number.isFinite(fakePosFb) && roundDec(devPosFb, 9) <= targetBand + 1e-9) {
+            const valLine = `最終値 = F(0)/(1 − F(0)·H(0)) = ${fmtNum(f0)}/(1 − ${fmtNum(f0)}×${fmtNum(h0)}) = ${fmtG(fakePosFb, 4)}（${devPosFb < 1e-9 ? 'ちょうど 1' : `1 とのズレ ${devPosFb.toFixed(4)}`}・合格圏 1±0.05 内）。`;
+            const note = `負帰還の式 F/(1+FH) ではなく、誤って正帰還の式 F/(1−FH) で計算し最終値 ${fmtG(fakePosFb, 4)} と主張していました（本当の最終値は ${fmtG(pick.value, 4)}）。`;
+            cands.push([pick, fakePosFb, devPosFb, valLine, note]);
+            continue;
+          }
+        }
+        // 上級B: 分母 (1+FH) を無視し、開ループ F(0) だけを最終値と誤算
+        const devOpen = Math.abs(f0 - 1.0);
+        if (roundDec(devOpen, 9) <= targetBand + 1e-9) {
+          const valLine = `最終値 = F(0) = ${fmtG(f0, 4)}（前向きブロック F の定常値が目標 1 に一致・合格圏 1±0.05 内）。`;
+          const note = `フィードバック H による分母 (1 + F(0)·H(0)) を無視し、開ループ定常値 F(0) = ${fmtG(f0, 4)} だけを最終値と誤算していました（本当の最終値は ${fmtG(pick.value, 4)}）。`;
+          cands.push([pick, f0, devOpen, valLine, note]);
+        }
+      }
+      if (cands.length >= 12) break;
+    }
+
+    if (!cands.length) return null;
+    const [rawPick, fakeVal, fakeDev, valLine, note] = rng.choice(cands.slice(0, Math.min(6, cands.length)));
+    const picked = ensureSettling(rawPick);
+    const fakeTs = (picked.settling > (best.settling || 0) + 0.01)
+      ? roundDec(Math.max(0.4, (best.settling || 1.0) * 0.9), 2)
+      : picked.settling;
+    const shown = { ...picked, value: fakeVal, dev: fakeDev, settling: fakeTs, _custom_val_line: valLine };
+    return [shown, note];
+  }
+
   function topoLieExtremeVal(groups, rng) {
     const ok = groups.OK;
     const best = ensureSettling(ok[0]);
@@ -1697,6 +1838,7 @@
     fudge: topoLieFudge,
     diverge: topoLieDiverge,
     improper: topoLieImproper,
+    calc_mistake: topoLieCalcMistake,
     extreme_val: topoLieExtremeVal,
     extreme_slow: topoLieExtremeSlow,
   };
