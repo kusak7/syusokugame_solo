@@ -3243,7 +3243,7 @@
           <main>
             ${s.phase === 'results' ? nextControlHtml(s) : ''}
             ${resultsHtml(s)}
-            ${tableHtml(s)}
+            ${s.phase !== 'results' ? tableHtml(s) : ''}
           </main>
           <aside>
             ${sideStatusHtml(s)}
@@ -3755,8 +3755,8 @@
         : '';
       const reasons = (h.reasons || []).map(txt => `<li>${esc(txt)}</li>`).join('');
       return `
-        <div>主張する最終値 <b>${h.value.toFixed(4)}</b>（ズレ <b>${h.dev.toFixed(4)}</b>、整定時間 ≈ <b>${Number(settlingOf(h)).toFixed(2)}</b> 秒）</div>
-        ${s.ai_mode === 'fake' ? `<div class="hint-warn">⚠ このAIは約${Math.round((s.ai_lie_rate || 0) * 100)}%の確率で嘘をつきます（① 発散・次数違反などの「失格の罠」／② 符号落とし・正帰還ミス等の「1ステップ誤算」／③ 最悪・最遅の手を偽る「極端な嘘」）。必ず自分で検算しましょう！</div>` : ''}
+        <div>最終値 <b>${h.value.toFixed(4)}</b>（ズレ <b>${h.dev.toFixed(4)}</b> · 整定 ≈ <b>${Number(settlingOf(h)).toFixed(2)}</b> 秒）</div>
+        ${s.ai_mode === 'fake' ? `<div class="note" style="font-size:11.5px;margin-top:4px">※ AIの提案には誤りが含まれることがあります。</div>` : ''}
         ${aiCardsHtml}
         ${reasons ? `<ul style="margin:6px 0 0;padding-left:18px;line-height:1.6;color:#ddd6fe;font-size:12.5px">${reasons}</ul>` : ''}`;
     }
