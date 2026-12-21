@@ -525,21 +525,24 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 9px 9px 0;
-      font-size: 10px;
+      gap: 2px;
+      padding: 8px 7px 0;
+      font-size: 9.5px;
       font-weight: 800;
-      letter-spacing: .06em;
+      letter-spacing: .02em;
+      white-space: nowrap;
       color: var(--kc);
     }
 
     .card-icon {
-      width: 20px;
-      height: 20px;
-      border-radius: 6px;
+      flex: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 5px;
       display: grid;
       place-items: center;
       background: color-mix(in srgb, var(--kc) 14%, transparent);
-      font-size: 12px;
+      font-size: 11px;
     }
 
     .card-face {
@@ -1235,14 +1238,15 @@
     }
 
     body.view-mobile .board-cards .card-top {
-      padding: 6px 5px 0;
-      font-size: 8.5px;
+      padding: 5px 4px 0;
+      font-size: 7.5px;
+      letter-spacing: 0;
     }
 
     body.view-mobile .board-cards .card-icon {
-      width: 15px;
-      height: 15px;
-      font-size: 9px;
+      width: 13px;
+      height: 13px;
+      font-size: 8px;
       border-radius: 4px;
     }
 
@@ -2910,12 +2914,12 @@
     const diffMetaOf = s => DIFF_META[s.difficulty] || DIFF_META.easy;
 
     const KIND = {
-      gain: { name: 'ゲイン', icon: 'K', foot: '定数ゲイン（次数 0）' },
-      curse: { name: '呪い', icon: '−', foot: '定数ゲイン −1' },
-      pole: { name: '極', icon: '×', foot: '安定極（分母＋1次）' },
-      zero: { name: '零点', icon: '○', foot: '安定零点（分子＋1次）' },
-      mine: { name: '地雷', icon: '⚠', foot: '不安定極 s=+1（分母＋1次）' },
-      disarm: { name: '相殺', icon: '○', foot: '右半面零点 s=+1（同ブロック内のみ相殺）' },
+      gain: { name: '定数ゲイン', icon: 'K', foot: '定数ゲイン（次数 0）' },
+      curse: { name: '符号反転', icon: '−', foot: '符号反転（×−1）' },
+      pole: { name: '安定極', icon: '×', foot: '安定極（分母＋1次）' },
+      zero: { name: '安定零点', icon: '○', foot: '安定零点（分子＋1次）' },
+      mine: { name: '不安定極', icon: '⚠', foot: '不安定極 s=+1（分母＋1次）' },
+      disarm: { name: '不安定零点', icon: '○', foot: '不安定零点 s=+1（同ブロック内のみ約分）' },
     };
 
     const GOAL_BAND = 0.05;
@@ -2932,7 +2936,7 @@
     }
 
     function cardFace(c) {
-      const raw = String(c.label).replace(/呪い|地雷|解除|相殺/g, '').replace(/[\[\]\s]/g, '');
+      const raw = String(c.label).replace(/呪い|地雷|解除|相殺|符号反転|不安定極|不安定零点/g, '').replace(/[\[\]\s]/g, '');
       if (!/^[0-9.s+\-\/()]+$/.test(raw)) return `<span>${esc(c.label)}</span>`;
       if (c.kind === 'gain' || c.kind === 'curse') {
         const v = raw.startsWith('-') ? '−' + raw.slice(1) : raw;
@@ -2976,7 +2980,7 @@
     document.getElementById('setupCards').innerHTML = [
       { id: -1, label: '[ 2 ]', kind: 'gain' },
       { id: -2, label: '1/(2s+1)', kind: 'pole' },
-      { id: -3, label: 's-1 相殺', kind: 'disarm' },
+      { id: -3, label: 's-1 不安定零点', kind: 'disarm' },
       { id: -4, label: '[ 0.5 ]', kind: 'gain' },
     ].map(c => cardHtml(c)).join('');
 
@@ -3811,7 +3815,7 @@
 
     /* ---------------- 伝達関数 G(s) リアルタイム数式表示（未約分・未展開） ---------------- */
     function cardRawExpr(c) {
-      return String(c.label).replace(/呪い|地雷|解除|相殺/g, '').replace(/[\[\]\s]/g, '');
+      return String(c.label).replace(/呪い|地雷|解除|相殺|符号反転|不安定極|不安定零点/g, '').replace(/[\[\]\s]/g, '');
     }
 
     function cardMathHtml(c) {
@@ -3967,7 +3971,7 @@
 
     function bdLabel(c) {
       if (c.kind === 'generic') return c.label;
-      const raw = String(c.label).replace(/呪い|地雷|解除|相殺/g, '').replace(/[\[\]\s]/g, '').replace(/-/g, '−');
+      const raw = String(c.label).replace(/呪い|地雷|解除|相殺|符号反転|不安定極|不安定零点/g, '').replace(/[\[\]\s]/g, '').replace(/-/g, '−');
       return (c.kind === 'gain' || c.kind === 'curse') ? '×' + raw : raw;
     }
 
