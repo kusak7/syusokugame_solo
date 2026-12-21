@@ -71,9 +71,9 @@
     ['[ 0.7 ]', 0.7, [1], [1], 'gain'], ['[ 0.7 ]', 0.7, [1], [1], 'gain'],
     ['[ 1.25 ]', 1.25, [1], [1], 'gain'], ['[ 1.25 ]', 1.25, [1], [1], 'gain'],
     ['[ 0.8 ]', 0.8, [1], [1], 'gain'], ['[ 0.8 ]', 0.8, [1], [1], 'gain'],
-    // --- 呪い (2枚) ---
-    ['[ -1 ] 呪い', -1.0, [1], [1], 'curse'], ['[ -1 ] 呪い', -1.0, [1], [1], 'curse'],
-    // --- 極 (18枚: 5種類) ---
+    // --- 符号反転 (2枚) ---
+    ['[ -1 ] 符号反転', -1.0, [1], [1], 'curse'], ['[ -1 ] 符号反転', -1.0, [1], [1], 'curse'],
+    // --- 安定極 (18枚: 5種類) ---
     ['1/(0.2s+1)', 1.0, [1], [0.2, 1], 'pole'], ['1/(0.2s+1)', 1.0, [1], [0.2, 1], 'pole'],
     ['1/(0.5s+1)', 1.0, [1], [0.5, 1], 'pole'], ['1/(0.5s+1)', 1.0, [1], [0.5, 1], 'pole'],
     ['1/(0.5s+1)', 1.0, [1], [0.5, 1], 'pole'], ['1/(0.5s+1)', 1.0, [1], [0.5, 1], 'pole'],
@@ -88,14 +88,14 @@
     ['s+1', 1.0, [1, 1], [1], 'zero'], ['s+1', 1.0, [1, 1], [1], 'zero'],
     ['2s+1', 1.0, [2, 1], [1], 'zero'], ['2s+1', 1.0, [2, 1], [1], 'zero'],
     ['5s+1', 1.0, [5, 1], [1], 'zero'],
-    // --- 地雷 (3枚) と相殺・右半面零点 (4枚) ---
-    ['1/(s-1) 地雷', 1.0, [1], [1, -1], 'mine'],
-    ['1/(s-1) 地雷', 1.0, [1], [1, -1], 'mine'],
-    ['1/(s-1) 地雷', 1.0, [1], [1, -1], 'mine'],
-    ['s-1 相殺', 1.0, [1, -1], [1], 'disarm'],
-    ['s-1 相殺', 1.0, [1, -1], [1], 'disarm'],
-    ['s-1 相殺', 1.0, [1, -1], [1], 'disarm'],
-    ['s-1 相殺', 1.0, [1, -1], [1], 'disarm'],
+    // --- 不安定極 (3枚) と不安定零点 (4枚) ---
+    ['1/(s-1) 不安定極', 1.0, [1], [1, -1], 'mine'],
+    ['1/(s-1) 不安定極', 1.0, [1], [1, -1], 'mine'],
+    ['1/(s-1) 不安定極', 1.0, [1], [1, -1], 'mine'],
+    ['s-1 不安定零点', 1.0, [1, -1], [1], 'disarm'],
+    ['s-1 不安定零点', 1.0, [1, -1], [1], 'disarm'],
+    ['s-1 不安定零点', 1.0, [1, -1], [1], 'disarm'],
+    ['s-1 不安定零点', 1.0, [1, -1], [1], 'disarm'],
   ];
 
   function buildDeck() {
@@ -712,8 +712,8 @@
       const bad = remDen.filter(([f]) => isUnstableRoot(f)).map(([, c]) => c);
       const labels = Array.from(new Set(bad.map(c => c.label))).join('、');
       return {
-        text: `${labels} が ${bad.length} 枚、相殺 s-1 と約分されずに残ったため、不安定な極 s = 1 があり発散しました。`
-          + `同一ブロック内に s-1 相殺 をあと ${bad.length} 枚入れるか、地雷を外すと直ります。`,
+        text: `${labels} が ${bad.length} 枚、不安定零点 s-1 と約分されずに残ったため、不安定な極 s = 1 があり発散しました。`
+          + `同一ブロック内に不安定零点 s-1 をあと ${bad.length} 枚入れるか、不安定極 1/(s-1) を外すと直ります。`,
         culprit_ids: bad.map(c => c.id),
       };
     }
@@ -817,10 +817,10 @@
     const minesUsed = combo.filter(c => c.kind === 'mine').length;
     const minesLeft = cards.filter(c => c.kind === 'mine').length - minesUsed;
     if (minesUsed) {
-      reasons.push(`地雷 1/(s-1) を ${minesUsed} 枚使っていますが、同一ブロック内で右半面零点 s-1 と約分されるため不安定極は残りません。`);
+      reasons.push(`不安定極 1/(s-1) を ${minesUsed} 枚使っていますが、同一ブロック内で不安定零点 s-1 と約分されるため不安定極は残りません。`);
     }
     if (minesLeft) {
-      reasons.push(`地雷 ${minesLeft} 枚は選んでいません（1ブロック内で使うなら相殺 s-1 と組にしないと発散します）。`);
+      reasons.push(`不安定極 ${minesLeft} 枚は選んでいません（1ブロック内で使うなら不安定零点 s-1 と組にしないと発散します）。`);
     }
 
     const numPool = [];
@@ -902,7 +902,7 @@
     const pool = strict.length ? strict : plausible;
     if (!pool.length) return null;
     const shown = rng.choice(pool.slice(0, 3));
-    return [shown, '地雷 1/(s-1) が相殺されずに残るため、不安定極 s = +1 により発散する手でした。'];
+    return [shown, '不安定極 1/(s-1) が約分されずに残るため、不安定極 s = +1 により発散する手でした。'];
   }
 
   function seriesLieImproper(groups, rng) {
@@ -971,7 +971,7 @@
           ? `最終値 = ${terms.join(' × ')} = ${fmtG(fakeVal, 4)}（s=0 を代入すると s-1 も 1 になるため、${fakeDev < 1e-9 ? 'ちょうど 1' : `ズレ ${fakeDev.toFixed(4)}`}・合格圏 1±0.05 内）。`
           : `最終値 = ${terms.join(' × ')} = ${fmtG(fakeVal, 4)}（符号が正になり${fakeDev < 1e-9 ? 'ちょうど 1' : `ズレ ${fakeDev.toFixed(4)}`}・合格圏 1±0.05 内）。`;
         const note = hasDisarm
-          ? `右半面零点 s-1 に s=0 を代入すると −1 になりますが、AIは符号を落として +1 と誤算していました（本当の最終値は ${fmtG(pick.value, 4)}）。`
+          ? `不安定零点 s-1 に s=0 を代入すると −1 になりますが、AIは符号を落として +1 と誤算していました（本当の最終値は ${fmtG(pick.value, 4)}）。`
           : `マイナス符号を落として正の ${fmtG(fakeVal, 4)} と誤算していました（本当の最終値は ${fmtG(pick.value, 4)}）。`;
         const fakeTs = (pick.settling > (best.settling || 0) + 0.01)
           ? roundDec(Math.max(0.4, (best.settling || 1.0) * 0.9), 2)
@@ -998,7 +998,7 @@
               : `${c.label.split(' ')[0]}(=${fmtG(dcValue(c), 6)})`
           ));
           const valLine = `最終値 = ${terms.join(' × ')}${terms.length > 1 ? ` = ${fmtG(fakeVal, 4)}` : ''}（${fakeDev < 1e-9 ? 'ちょうど 1' : `1 とのズレ ${fakeDev.toFixed(4)}`}・合格圏 1±0.05 内）。`;
-          const note = `カード ${drop.label.replace(/呪い|地雷|解除|相殺/g, '').trim()}（定常値 ${fmtG(dVal, 4)}）を掛け算から見落として最終値 ${fmtG(fakeVal, 4)} と誤算していました（本当の最終値は ${fmtG(pick.value, 4)}）。`;
+          const note = `カード ${drop.label.replace(/呪い|地雷|解除|相殺|符号反転|不安定極|不安定零点/g, '').trim()}（定常値 ${fmtG(dVal, 4)}）を掛け算から見落として最終値 ${fmtG(fakeVal, 4)} と誤算していました（本当の最終値は ${fmtG(pick.value, 4)}）。`;
           const fakeTs = (pick.settling > (best.settling || 0) + 0.01)
             ? roundDec(Math.max(0.4, (best.settling || 1.0) * 0.9), 2)
             : pick.settling;
@@ -1616,10 +1616,10 @@
 
     const mines = combo.filter(c => c.kind === 'mine');
     const extra = (side.some(c => c.kind === 'mine') && side.some(c => c.kind === 'disarm'))
-      ? '和の項どうしの地雷と相殺は足し算なので約分できません。'
+      ? '和の項どうしの不安定極と不安定零点は足し算なので約分できません。'
       : '';
     return {
-      text: `地雷 1/(s-1) の不安定な極（${textPoles}）が約分されずに残り、開右半面極により発散しました。${extra}相殺 s-1 を積の部分に入れるか、地雷を外すと直ります。`,
+      text: `不安定極 1/(s-1) の極（${textPoles}）が約分されずに残り、開右半面極により発散しました。${extra}不安定零点 s-1 を積の部分に入れるか、不安定極を外すと直ります。`,
       culprit_ids: (mines.length ? mines : combo).map(c => c.id),
     };
   }
@@ -1681,7 +1681,7 @@
     if (pick.status === 'MARGINAL') note = '閉ループの極が虚軸上に出て持続振動し、収束しない置き方でした（限界安定）。';
     else if (pick.internal_unstable) note = 'F と H の間で不安定極・零点が相殺し、内部不安定になる置き方でした。';
     else if (pick.topology === 'feedback') note = '閉ループ特性多項式の極が左半面の外に出て、発散する置き方でした。';
-    else note = '地雷 1/(s-1) が約分されずに残り、発散する置き方でした。';
+    else note = '不安定極 1/(s-1) が約分されずに残り、発散する置き方でした。';
     return [pick, note];
   }
 
