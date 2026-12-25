@@ -2840,10 +2840,10 @@
     <div id="modalRoot"></div>
   </div>
 
-  <script src="./lib/chart.umd.js"></script>
-  <script src="./js/engine.js"></script>
-  <script src="./js/stages.js"></script>
-  <script src="./js/game.js"></script>
+  <script src="./lib/chart.umd.js?v=20261225-2"></script>
+  <script src="./js/engine.js?v=20261225-2"></script>
+  <script src="./js/stages.js?v=20261225-2"></script>
+  <script src="./js/game.js?v=20261225-2"></script>
   <script>
     /* ====================================================================
        【ステップ応答シミュレーション＆Chart.jsグラフ描画】
@@ -3352,16 +3352,20 @@
     }
 
     function launchDrill(stageId = null) {
-      if (!DRILL_STAGES.length) return;
+      if (!DRILL_STAGES.length || typeof room.startDrill !== 'function') {
+        alert('最新データを読み込むためページを再読み込みします。');
+        location.reload();
+        return;
+      }
       let target = stageId ? DRILL_STAGES.find(st => st.id === Number(stageId)) : null;
       if (!target) {
         target = DRILL_STAGES.find(st => !drillCleared.has(st.id)) || DRILL_STAGES[0];
       }
+      if (!room.startDrill(target)) return;
       activeModal = null;
+      histOpen.clear();
       document.getElementById('setup').style.display = 'none';
       document.getElementById('game').style.display = 'block';
-      histOpen.clear();
-      room.startDrill(target);
       syncAndRender(true);
     }
 
@@ -3450,6 +3454,8 @@
       activeModal = null;
       if (paperExample && room.mode !== 'practice') {
         room.configure({ mode: 'practice', difficulty: 'easy' });
+      } else if (room.mode === 'drill') {
+        room.configure({ mode: 'battle', difficulty: difficulty || 'easy' });
       }
       room.startRound({ difficulty: difficulty || room.difficulty, paperExample });
       syncAndRender(true);
