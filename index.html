@@ -49,6 +49,7 @@
     html,
     body {
       margin: 0;
+      overflow-x: clip;
     }
 
     body {
@@ -412,6 +413,24 @@
       grid-template-columns: minmax(0, 1fr) 320px;
       gap: 18px;
       align-items: start;
+    }
+
+    .layout>main,
+    .layout>aside,
+    .table,
+    .panel,
+    .tf-box,
+    .placement,
+    .control-panel,
+    .drill-mission {
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    .layout.solo-focus {
+      grid-template-columns: minmax(0, 1fr);
+      max-width: 860px;
+      margin: 0 auto;
     }
 
     .table {
@@ -1143,7 +1162,9 @@
 
     body.view-mobile .wrap {
       max-width: 430px;
-      padding: 12px 12px 110px;
+      width: 100%;
+      padding: 10px 10px 108px;
+      overflow-x: clip;
     }
 
     @media (min-width: 480px) {
@@ -1168,17 +1189,17 @@
 
     body.view-mobile .topbar {
       margin-bottom: 8px;
-      gap: 8px;
+      gap: 6px;
     }
 
     body.view-mobile .logo {
-      width: 32px;
-      height: 32px;
+      width: 30px;
+      height: 30px;
       border-radius: 9px;
     }
 
     body.view-mobile .brand h1 {
-      font-size: 16px;
+      font-size: 15px;
     }
 
     body.view-mobile .brand small {
@@ -1186,7 +1207,43 @@
     }
 
     body.view-mobile .meta {
-      gap: 5px;
+      gap: 4px;
+    }
+
+    body.view-mobile .meta button.small {
+      padding: 4px 7px;
+      font-size: 12px;
+    }
+
+    body.view-mobile .view-switch .vs-btn {
+      padding: 3px 7px;
+      font-size: 11px;
+    }
+
+    body.view-mobile .actions button,
+    body.view-mobile .control-panel button,
+    body.view-mobile .drill-cta,
+    body.view-mobile .start-cta {
+      white-space: normal;
+      max-width: 100%;
+      text-align: center;
+      line-height: 1.35;
+    }
+
+    body.view-mobile .actions {
+      gap: 7px;
+    }
+
+    body.view-mobile .pot-bar .badge {
+      white-space: normal;
+      line-height: 1.4;
+      border-radius: 10px;
+      padding: 4px 8px;
+    }
+
+    body.view-mobile .segmented label {
+      padding: 6px 8px;
+      font-size: 11.5px;
     }
 
     body.view-mobile .stepper {
@@ -1195,11 +1252,16 @@
     }
 
     body.view-mobile .step {
-      font-size: 10.5px;
-      padding: 5px 4px 8px;
+      font-size: 10px;
+      padding: 5px 2px 8px;
     }
 
     body.view-mobile .table {
+      padding: 10px 8px;
+      border-radius: 16px;
+    }
+
+    body.view-mobile .panel {
       padding: 12px 10px;
       border-radius: 16px;
     }
@@ -1224,43 +1286,45 @@
       padding-top: 6px;
     }
 
-    /* スマホ：場札5枚を横1列に綺麗に配置 */
+    /* スマホ：場札を横1列に綺麗に配置（3〜5枚対応・はみ出し防止） */
     body.view-mobile .board-cards {
       display: grid;
-      grid-template-columns: repeat(5, minmax(0, 1fr));
-      gap: 5px;
+      grid-template-columns: repeat(var(--cols, 5), minmax(0, 1fr));
+      gap: 4px;
     }
 
     body.view-mobile .board-cards .card {
       width: 100%;
-      height: 94px;
+      min-width: 0;
+      height: 88px;
       border-radius: 10px;
     }
 
     body.view-mobile .board-cards .card-top {
-      padding: 5px 4px 0;
-      font-size: 7.5px;
+      justify-content: center;
+      padding: 6px 2px 0;
+      font-size: 8px;
       letter-spacing: 0;
+      overflow: hidden;
     }
 
     body.view-mobile .board-cards .card-icon {
-      width: 13px;
-      height: 13px;
-      font-size: 8px;
-      border-radius: 4px;
+      display: none;
     }
 
     body.view-mobile .board-cards .card-face {
-      font-size: 14px;
+      font-size: 12.5px;
       padding: 0 2px;
+      min-width: 0;
+      overflow: hidden;
     }
 
     body.view-mobile .board-cards .card-face .big {
-      font-size: 20px;
+      font-size: 18px;
     }
 
     body.view-mobile .board-cards .card-face .frac {
-      font-size: 12.5px;
+      font-size: 11px;
     }
 
     body.view-mobile .board-cards .card-foot {
@@ -1342,17 +1406,21 @@
 
     body.view-mobile .tf-box {
       margin-top: 10px;
-      padding: 10px 11px;
+      padding: 9px 10px;
     }
 
     body.view-mobile .tf-math {
-      font-size: 17px;
-      min-height: 36px;
+      font-size: 15px;
+      min-height: 34px;
     }
 
     body.view-mobile .tf-subrow {
-      font-size: 15px;
-      gap: 6px 12px;
+      font-size: 13.5px;
+      gap: 6px 10px;
+    }
+
+    body.view-mobile .tf-memo {
+      font-size: 12px;
     }
 
     body.view-mobile .placement {
@@ -1366,8 +1434,8 @@
     }
 
     body.view-mobile .placement-row>.lbl {
-      min-width: 6em;
-      font-size: 12px;
+      min-width: 5.5em;
+      font-size: 11.5px;
     }
 
     body.view-mobile .diff-grid {
@@ -1388,10 +1456,10 @@
     }
 
     body.view-mobile .select-bar {
-      width: min(410px, calc(100% - 16px));
-      bottom: 10px;
-      padding: 8px 10px;
-      gap: 6px;
+      width: min(410px, calc(100% - 14px));
+      bottom: 8px;
+      padding: 7px 9px;
+      gap: 5px;
       border-radius: 14px;
     }
 
@@ -1400,12 +1468,12 @@
     }
 
     body.view-mobile .select-bar .count {
-      font-size: 11.5px;
+      font-size: 11px;
     }
 
     body.view-mobile .select-bar button {
-      font-size: 12px;
-      padding: 8px 11px;
+      font-size: 11.5px;
+      padding: 7px 10px;
     }
 
     body.view-mobile .chart-box {
@@ -1413,8 +1481,29 @@
     }
 
     body.view-mobile .setup-card {
-      padding: 20px 16px;
+      padding: 18px 14px;
       border-radius: 20px;
+      overflow: hidden;
+    }
+
+    body.view-mobile .winner .name {
+      font-size: 19px;
+    }
+
+    body.view-mobile .control-panel {
+      padding: 12px 11px;
+    }
+
+    body.view-mobile .drill-nav {
+      gap: 4px;
+      flex-wrap: nowrap;
+    }
+
+    body.view-mobile .drill-step-btn {
+      padding: 6px 1px;
+      font-size: 11px;
+      min-width: 0;
+      flex: 1 1 0;
     }
 
     body.view-mobile .setup h1 {
@@ -2363,7 +2452,161 @@
       padding: 15px 20px;
       font-size: 16px;
       border-radius: 14px;
+      margin-bottom: 10px;
+    }
+
+    .drill-cta {
+      width: 100%;
+      padding: 12px 16px;
+      font-size: 14px;
+      border-radius: 14px;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      border-color: rgba(94, 234, 212, .45);
+      background: rgba(94, 234, 212, .07);
+    }
+
+    .drill-cta:hover {
+      background: rgba(94, 234, 212, .14);
+    }
+
+    .drill-nav {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+
+    .drill-step-btn {
+      flex: 1 1 0;
+      min-width: 44px;
+      padding: 7px 6px;
+      font-size: 12px;
+      font-weight: 700;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, .03);
+      border: 1px solid var(--line);
+      color: var(--muted);
+      box-shadow: none;
+      text-align: center;
+    }
+
+    .drill-step-btn:hover {
+      background: rgba(255, 255, 255, .07);
+      transform: none;
+      box-shadow: none;
+    }
+
+    .drill-step-btn.done {
+      border-color: rgba(52, 211, 153, .4);
+      color: var(--ok);
+      background: rgba(52, 211, 153, .08);
+    }
+
+    .drill-step-btn.now {
+      border-color: var(--accent);
+      color: var(--text);
+      background: rgba(94, 234, 212, .14);
+      box-shadow: 0 0 0 1px rgba(94, 234, 212, .35);
+    }
+
+    .drill-mission {
+      padding: 12px 14px;
+      border-radius: 14px;
       margin-bottom: 12px;
+      background: linear-gradient(135deg, rgba(94, 234, 212, .12), rgba(59, 130, 246, .06));
+      border: 1px solid rgba(94, 234, 212, .4);
+    }
+
+    .drill-mission-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 4px;
+    }
+
+    .drill-mission-title {
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--text);
+    }
+
+    .drill-mission-guide {
+      font-size: 12.5px;
+      color: var(--muted);
+      line-height: 1.55;
+      margin: 4px 0 6px;
+    }
+
+    .drill-mission-goal {
+      font-size: 13.5px;
+      color: #ccfbf1;
+      font-weight: 700;
+    }
+
+    .drill-learn-tip {
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px dashed rgba(94, 234, 212, .3);
+      color: #fde68a;
+      font-size: 12.5px;
+    }
+
+    details.drill-hint {
+      margin-top: 8px;
+      font-size: 12.5px;
+      color: #fde68a;
+    }
+
+    details.drill-hint summary {
+      cursor: pointer;
+      font-weight: 700;
+    }
+
+    details.drill-hint div {
+      margin-top: 4px;
+      color: #fef3c7;
+      line-height: 1.5;
+    }
+
+    .drill-learn {
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: rgba(94, 234, 212, .08);
+      border: 1px solid rgba(94, 234, 212, .35);
+      color: #ccfbf1;
+      font-size: 13px;
+      line-height: 1.6;
+      margin-bottom: 12px;
+    }
+
+    .drill-learn b {
+      color: var(--accent);
+    }
+
+    body.view-mobile .drill-step-btn {
+      padding: 6px 2px;
+      font-size: 11px;
+      min-width: 0;
+    }
+
+    body.view-mobile .drill-mission {
+      padding: 10px 11px;
+      margin-bottom: 10px;
+    }
+
+    body.view-mobile .drill-mission-title {
+      font-size: 13.5px;
+    }
+
+    body.view-mobile .drill-mission-goal {
+      font-size: 12.5px;
     }
 
     .setup-foot-note {
@@ -2583,6 +2826,7 @@
         </div>
 
         <button class="start-cta" onclick="launchApp('battle')">⚔️ CPU対戦をスタート</button>
+        <button class="ghost drill-cta" id="setupDrillBtn" onclick="launchDrill()">🎓 チュートリアル（全7ステージ）</button>
 
         <div class="setup-foot-note">
           検証用の詳細設定（AI嘘率・例題モード・1人練習など）はゲーム開始後の「⚙️ 設定」から変更できます
@@ -2598,6 +2842,7 @@
 
   <script src="./lib/chart.umd.js"></script>
   <script src="./js/engine.js"></script>
+  <script src="./js/stages.js"></script>
   <script src="./js/game.js"></script>
   <script>
     /* ====================================================================
@@ -2924,6 +3169,26 @@
 
     const GOAL_BAND = 0.05;
     const settlingOf = r => (r.settling ?? r.tau_eff ?? 0);
+    const chooseSizeOf = s => (s && s.choose_size) || 5;
+    const DRILL_STAGES = (window.CBStages && window.CBStages.DRILL_STAGES) || [];
+    const DRILL_LS_KEY = 'cb_drill_cleared';
+    let drillCleared = new Set();
+    try {
+      const raw = JSON.parse(localStorage.getItem(DRILL_LS_KEY) || '[]');
+      if (Array.isArray(raw)) drillCleared = new Set(raw.map(Number));
+    } catch (_) { }
+
+    function saveDrillCleared() {
+      try { localStorage.setItem(DRILL_LS_KEY, JSON.stringify(Array.from(drillCleared))); } catch (_) { }
+    }
+
+    function updateSetupDrillBtn() {
+      const btn = document.getElementById('setupDrillBtn');
+      if (!btn || !DRILL_STAGES.length) return;
+      const done = DRILL_STAGES.filter(st => drillCleared.has(st.id)).length;
+      const tag = done > 0 ? `<span class="badge ${done === DRILL_STAGES.length ? 'ok' : 'accent'}">${done === DRILL_STAGES.length ? '✓ 完了' : `${done}/${DRILL_STAGES.length}`}</span>` : '';
+      btn.innerHTML = `<span>🎓 チュートリアル（全${DRILL_STAGES.length}ステージ）</span>${tag}`;
+    }
 
     function esc(v) {
       return String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -3012,6 +3277,10 @@
 
     function syncAndRender(scrollTop = false) {
       const next = room.getView();
+      if (next.mode === 'drill' && next.phase === 'results' && next.drill_cleared && next.drill_stage) {
+        drillCleared.add(next.drill_stage.id);
+        saveDrillCleared();
+      }
       if ((latestState && next.round !== latestState.round) || next.phase !== 'select') {
         mySelected = [];
         mySpecial = [];
@@ -3082,6 +3351,35 @@
       launchApp('practice', { difficulty: 'easy', paperExample: true });
     }
 
+    function launchDrill(stageId = null) {
+      if (!DRILL_STAGES.length) return;
+      let target = stageId ? DRILL_STAGES.find(st => st.id === Number(stageId)) : null;
+      if (!target) {
+        target = DRILL_STAGES.find(st => !drillCleared.has(st.id)) || DRILL_STAGES[0];
+      }
+      activeModal = null;
+      document.getElementById('setup').style.display = 'none';
+      document.getElementById('game').style.display = 'block';
+      histOpen.clear();
+      room.startDrill(target);
+      syncAndRender(true);
+    }
+
+    function selectDrillStage(stageId) {
+      const target = DRILL_STAGES.find(st => st.id === Number(stageId));
+      if (!target) return;
+      activeModal = null;
+      histOpen.clear();
+      room.startDrill(target);
+      syncAndRender(true);
+    }
+
+    function retryDrill() {
+      if (latestState && latestState.drill_stage) {
+        selectDrillStage(latestState.drill_stage.id);
+      }
+    }
+
     function goTitle() {
       activeModal = null;
       renderModal();
@@ -3089,6 +3387,7 @@
       document.getElementById('setup').style.display = 'grid';
       const setupToggle = document.getElementById('setupViewToggle');
       if (setupToggle) setupToggle.innerHTML = viewToggleHtml();
+      updateSetupDrillBtn();
     }
 
     function resetAndGoTitle() {
@@ -3181,7 +3480,7 @@
       const need = topoOf(latestState).need;
       if (!need) { mySpecial = []; return; }
       mySpecial = mySpecial.filter(id => mySelected.includes(id)).slice(0, need);
-      const maxMain = 5 - need;
+      const maxMain = chooseSizeOf(latestState) - need;
       while (mySelected.length - mySpecial.length > maxMain && mySpecial.length < need) {
         const candidate = [...mySelected].reverse().find(id => !mySpecial.includes(id));
         if (candidate === undefined) break;
@@ -3192,10 +3491,11 @@
     function toggleCard(id) {
       id = Number(id);
       const idx = mySelected.indexOf(id);
+      const limit = chooseSizeOf(latestState);
       if (idx >= 0) {
         mySelected.splice(idx, 1);
         mySpecial = mySpecial.filter(x => x !== id);
-      } else if (mySelected.length < 5) {
+      } else if (mySelected.length < limit) {
         mySelected.push(id);
       }
       autoFillSpecial();
@@ -3240,20 +3540,22 @@
       if (!s) return;
       renderedKeys = new Set();
 
+      const hideAside = (s.mode === 'practice' && s.phase !== 'results') || s.mode === 'drill';
+
       document.getElementById('game').innerHTML = `
         ${topbarHtml(s)}
-        ${stepperHtml(s)}
-        <div class="layout">
+        ${s.mode === 'drill' ? drillNavHtml(s) : stepperHtml(s)}
+        <div class="layout ${hideAside ? 'solo-focus' : ''}">
           <main>
             ${s.phase === 'results' ? nextControlHtml(s) : ''}
             ${resultsHtml(s)}
             ${s.phase !== 'results' ? tableHtml(s) : ''}
           </main>
-          <aside>
+          ${hideAside ? '' : `<aside>
             ${sideStatusHtml(s)}
             ${rulesHtml()}
             ${historyHtml(s)}
-          </aside>
+          </aside>`}
         </div>
         ${selectBarHtml(s)}`;
 
@@ -3261,7 +3563,7 @@
       seenCards = new Set([...seenCards, ...renderedKeys]);
 
       if (s.phase === 'results') {
-        if (s.mode === 'battle') drawResultsChart(s.players.filter(p => p.in_round), s.round);
+        if (s.has_opponents) drawResultsChart(s.players.filter(p => p.in_round), s.round);
         drawCompareChart(s);
       }
     }
@@ -3273,9 +3575,47 @@
       </svg>`;
     }
 
+    function drillNavHtml(s) {
+      const curId = s.drill_stage ? s.drill_stage.id : 1;
+      const isMob = viewMode === 'mobile';
+      return `<nav class="drill-nav" aria-label="チュートリアル ステージ選択">
+        ${DRILL_STAGES.map(st => {
+          const done = drillCleared.has(st.id);
+          const now = st.id === curId;
+          const cls = ['drill-step-btn', done ? 'done' : '', now ? 'now' : ''].filter(Boolean).join(' ');
+          const tag = !isMob ? (st.difficulty === 'normal' ? ' 中' : st.difficulty === 'hard' ? ' 上' : '') : '';
+          return `<button type="button" class="${cls}" onclick="selectDrillStage(${st.id})" title="Stage ${st.id}: ${esc(st.title)}">${done ? '✓' : ''}${st.id}${tag}</button>`;
+        }).join('')}
+      </nav>`;
+    }
+
+    function drillMissionHtml(s) {
+      if (s.mode !== 'drill' || !s.drill_stage) return '';
+      const st = s.drill_stage;
+      const tags = [st.group, `${st.choose_size}枚`];
+      if (st.withBet) tags.push('秘密ベット');
+      else if (st.sparringCpu) tags.push('vs 練習CPU');
+      if (st.aiMode === 'paper_fake') tags.push('AI検算');
+      return `<div class="drill-mission">
+        <div class="drill-mission-head">
+          <span class="drill-mission-title">Stage ${st.id} / ${DRILL_STAGES.length} · ${esc(st.title)}</span>
+          <span class="badge ${st.id <= 5 ? 'accent' : 'gold'}">${esc(tags.join(' · '))}</span>
+        </div>
+        ${st.guide ? `<div class="drill-mission-guide">${esc(st.guide)}</div>` : ''}
+        <div class="drill-mission-goal">🎯 ミッション：${esc(st.goal)}</div>
+        <details class="drill-hint">
+          <summary>💡 ヒントを見る</summary>
+          <div>${esc(st.hint)}</div>
+        </details>
+      </div>`;
+    }
+
     function topbarHtml(s) {
       const m = diffMetaOf(s);
       const isMob = viewMode === 'mobile';
+      const roundBadge = s.mode === 'drill' && s.drill_stage
+        ? `<span class="badge accent">🎓 ${s.drill_stage.id}/${DRILL_STAGES.length}</span>`
+        : `<span class="badge accent">R<span class="num">${esc(s.round)}${s.max_rounds ? `/${esc(s.max_rounds)}` : ''}</span></span>`;
       if (isMob) {
         return `
           <header class="topbar">
@@ -3284,11 +3624,11 @@
               <div><h1>収束バトル</h1></div>
             </div>
             <div class="meta">
-              <span class="badge accent">R<span class="num">${esc(s.round)}${s.max_rounds ? `/${esc(s.max_rounds)}` : ''}</span></span>
+              ${roundBadge}
               <span class="badge ${m.badge}">${m.icon}</span>
               ${viewToggleHtml()}
               <button class="ghost small" onclick="openModal('rules')" title="ルール">📖</button>
-              <button class="ghost small" onclick="openModal('history')" title="履歴">📜</button>
+              ${s.mode !== 'drill' ? `<button class="ghost small" onclick="openModal('history')" title="履歴">📜</button>` : ''}
               <button class="ghost small" onclick="openModal('settings')" title="設定">⚙️</button>
             </div>
           </header>`;
@@ -3300,11 +3640,13 @@
             <div><small>Convergence Battle</small><h1>収束バトル</h1></div>
           </div>
           <div class="meta">
-            <span class="badge accent">R<span class="num">${esc(s.round)}${s.max_rounds ? `/${esc(s.max_rounds)}` : ''}</span></span>
+            ${roundBadge}
             <span class="badge ${m.badge}">${m.icon} ${esc(m.title)}</span>
             ${s.mode === 'battle' && s.pot > 0 ? `<span class="badge gold">🪙 ポット <span class="num">${s.pot}</span></span>` : ''}
             ${s.mode === 'practice' ? '<span class="badge">🎮 1人練習</span>' : ''}
+            ${s.mode === 'drill' ? '<span class="badge accent">🎓 チュートリアル</span>' : ''}
             ${viewToggleHtml()}
+            ${(s.mode === 'drill' || (s.mode === 'practice' && s.phase !== 'results')) ? '<button class="ghost small" onclick="openModal(\'rules\')">📖 ルール</button>' : ''}
             <button class="ghost small" onclick="openModal('settings')">⚙️ 設定</button>
             <button class="ghost small" onclick="goTitle()">トップへ</button>
           </div>
@@ -3324,6 +3666,36 @@
     }
 
     function nextControlHtml(s) {
+      if (s.mode === 'drill' && s.drill_stage) {
+        const st = s.drill_stage;
+        const nextSt = DRILL_STAGES.find(x => x.id === st.id + 1);
+        const cleared = Boolean(s.drill_cleared);
+        let btns = '';
+        if (cleared) {
+          if (nextSt) {
+            btns += `<button onclick="selectDrillStage(${nextSt.id})">▶ 次へ（Stage ${nextSt.id}）</button>`;
+          }
+          if (st.id === 5) {
+            btns += `<button class="gold-btn" onclick="launchApp('battle', { difficulty: 'easy' })">⚔️ CPU対戦へ行く</button>`;
+          } else if (!nextSt) {
+            btns += `<button onclick="launchApp('battle', { difficulty: 'easy' })">🎉 CPU対戦をはじめる</button>`;
+          }
+          btns += `<button class="ghost small" onclick="retryDrill()">🔁 もう一度</button>`;
+        } else {
+          btns += `<button onclick="retryDrill()">🔁 やり直す</button>`;
+          if (nextSt) {
+            btns += `<button class="ghost small" onclick="selectDrillStage(${nextSt.id})">▶ Stage ${nextSt.id} へ</button>`;
+          }
+        }
+        return `<section class="control-panel">
+          <div class="panel-title"><span>${cleared ? '✅ ステージクリア！' : '💡 もう一度トライしてみよう'}</span><span class="note">Stage ${st.id} / ${DRILL_STAGES.length} · ${esc(st.group)}</span></div>
+          <div class="drill-learn">
+            <div><b>📘 制御工学のポイント：</b>${esc(st.learn)}</div>
+            ${st.tip ? `<div class="drill-learn-tip"><b>🎮 実戦のコツ：</b>${esc(st.tip)}</div>` : ''}
+          </div>
+          <div class="actions">${btns}</div>
+        </section>`;
+      }
       if (s.match_over) return '';
       return `<section class="control-panel">
         <div class="panel-title"><span>▶ 次のラウンド</span><span class="note">難易度を選んでそのまま次へ</span></div>
@@ -3349,15 +3721,18 @@
 
       let banner;
       if (h && h.winner_ids && h.winner_ids.length) {
-        const label = s.mode === 'practice'
-          ? 'RESULT'
-          : (h.winner_ids.length > 1 ? 'DRAW · 引き分け' : 'WINNER');
-        banner = `<div class="winner"><div class="trophy">${s.mode === 'practice' ? '🎯' : '🏆'}</div>
+        const label = s.mode === 'drill'
+          ? 'STAGE CLEAR'
+          : s.mode === 'practice'
+            ? 'RESULT'
+            : (h.winner_ids.length > 1 ? 'DRAW · 引き分け' : 'WINNER');
+        banner = `<div class="winner"><div class="trophy">${s.mode === 'battle' ? '🏆' : '🎯'}</div>
           <div class="label">${label}</div>
           <div class="name">${esc(h.winner)}</div><div class="sub">${esc(h.summary)}</div></div>`;
       } else {
-        banner = `<div class="winner none"><div class="trophy">💥</div><div class="label">${s.mode === 'practice' ? 'DISQUALIFIED' : 'NO WINNER'}</div>
-          <div class="name">${s.mode === 'practice' ? '失格（収束せず）' : '勝者なし'}</div><div class="sub">${esc(h ? h.summary : '')}</div></div>`;
+        const isDrill = s.mode === 'drill';
+        banner = `<div class="winner none"><div class="trophy">${isDrill ? '💡' : '💥'}</div><div class="label">${isDrill ? 'TRY AGAIN' : s.mode === 'practice' ? 'DISQUALIFIED' : 'NO WINNER'}</div>
+          <div class="name">${isDrill ? esc(h ? h.winner : 'もう少し！') : s.mode === 'practice' ? '失格（収束せず）' : '勝者なし'}</div><div class="sub">${esc(h ? h.summary : '')}</div></div>`;
       }
 
       const hpOf = id => h && (h.players || []).find(x => x.id === id);
@@ -3376,7 +3751,7 @@
       }
 
       let battleSection = '';
-      if (s.mode === 'battle') {
+      if (s.has_opponents) {
         const rows = parts.map((p, idx) => ({ p, idx, key: CBEngine.rankKey(p.public_result, p.folded) }))
           .sort((a, b) => CBEngine.cmpKey(a.key, b.key));
         let rank = 0, prev = null;
@@ -3397,14 +3772,14 @@
             <td class="val">${fmtVal(r)}</td>
             <td class="val">${r && r.status === 'OK' ? Math.abs(r.value - 1).toFixed(4) : '—'}</td>
             <td class="val">${r && r.status === 'OK' ? Number(settlingOf(r)).toFixed(2) : '—'}</td>
-            <td class="val">${deltaHtml}</td>
+            ${s.has_betting ? `<td class="val">${deltaHtml}</td>` : ''}
           </tr>`;
         }).join('');
         battleSection = `
           ${betRevealHtml(s) ? `<div style="margin-bottom:12px">${betRevealHtml(s)}</div>` : ''}
           <div style="overflow-x:auto">
             <table class="ranking">
-              <tr><th>順位</th><th>プレイヤー</th><th>判定</th><th style="text-align:right">最終値</th><th style="text-align:right">|ズレ|</th><th style="text-align:right">整定時間[s]</th><th style="text-align:right">収支🪙</th></tr>
+              <tr><th>順位</th><th>プレイヤー</th><th>判定</th><th style="text-align:right">最終値</th><th style="text-align:right">|ズレ|</th><th style="text-align:right">整定時間[s]</th>${s.has_betting ? '<th style="text-align:right">収支🪙</th>' : ''}</tr>
               ${trs}
             </table>
           </div>
@@ -3461,16 +3836,28 @@
               </table>
             </div>
             <div class="actions" style="margin-top:14px;justify-content:center">
-              <button onclick="resetAndGoTitle()">🏠 リセット画面（タイトル）へ戻る</button>
-              <button class="ghost" onclick="resetAndStart()">🔄 100🪙にリセットしてすぐ再戦</button>
+              <button onclick="resetAndGoTitle()">🏠 タイトルへ戻る</button>
+              <button class="ghost" onclick="resetAndStart()">🔄 100🪙で再戦</button>
             </div>
           </section>`;
       }
+
+      const mobPracticeStats = (viewMode === 'mobile' && s.mode === 'practice')
+        ? (() => {
+          const st = s.stats || { played: 0, best: 0, saw_through: 0 };
+          return `<div class="stats-grid" style="margin:0 0 12px">
+            <div class="stat-box"><span class="num">${st.played}</span><small>プレイ</small></div>
+            <div class="stat-box"><span class="num" style="color:var(--ok)">${st.best}</span><small>最善手</small></div>
+            <div class="stat-box"><span class="num" style="color:var(--gold)">${st.saw_through}</span><small>嘘見破り</small></div>
+          </div>`;
+        })()
+        : '';
 
       return `
         ${matchBanner}
         <section class="panel" style="margin-bottom:18px">
           ${banner}
+          ${mobPracticeStats}
           ${reveal}
           ${battleSection}
           ${compareHtml(s)}
@@ -3604,13 +3991,14 @@
         return [cards.filter(c => !(sp || []).includes(c.id)), cards.filter(c => (sp || []).includes(c.id))];
       };
       const parts = [];
+      const bdOpt = { chooseSize: chooseSizeOf(s) };
       if (s.my_result) {
         const [m, d] = split(s.my_selected_ids, s.my_special_ids);
-        parts.push(`<div><span class="note">あなた</span>${blockDiagramSvg(topology, m, d)}</div>`);
+        parts.push(`<div><span class="note">あなた</span>${blockDiagramSvg(topology, m, d, bdOpt)}</div>`);
       }
       if (best) {
         const [m, d] = split(best.combo_ids, best.special_ids);
-        parts.push(`<div><span class="note">最善手</span>${blockDiagramSvg(topology, m, d)}</div>`);
+        parts.push(`<div><span class="note">最善手</span>${blockDiagramSvg(topology, m, d, bdOpt)}</div>`);
       }
       return parts.length ? `<div class="bd-pair">${parts.join('')}</div>` : '';
     }
@@ -3679,7 +4067,7 @@
     }
 
     function potHtml(s) {
-      if (s.mode !== 'battle' || s.phase === 'lobby' || s.phase === 'results') return '';
+      if (!s.has_betting || s.phase === 'lobby' || s.phase === 'results') return '';
       const me = s.me || {};
       const maxBet = s.max_bet ?? 20;
       const carry = s.carry_over > 0 ? ` <span class="note">（繰越 ${s.carry_over} 含む）</span>` : '';
@@ -3694,7 +4082,7 @@
         <div class="note" style="width:100%;font-size:11.5px">🔒 手札と場札を見て自信度で秘密ベット（選択すると CPU と一斉公開され、カード選択へ進みます）</div>`;
       } else if (s.phase === 'select' && me.call_needed > 0) {
         const pay = Math.min(me.chips || 0, me.call_needed);
-        actions = `<div class="badge danger">🔥 レイズ中：勝負するには確定時に追加コール +${pay} 🪙（または「降りる」）</div>`;
+        actions = `<div class="badge danger">🔥 レイズ中：追加 +${pay}🪙 で勝負（または降りる）</div>`;
       }
       const revealStrip = s.phase === 'select' ? betRevealHtml(s) : '';
       return `<div class="pot-bar">
@@ -3729,7 +4117,9 @@
 
     function mobileStatusStripHtml(s) {
       if (viewMode !== 'mobile') return '';
+      if (s.mode === 'drill') return '';
       if (s.mode === 'practice') {
+        if (s.phase !== 'results') return '';
         const st = s.stats || { played: 0, best: 0, saw_through: 0 };
         return `<div class="mobile-strip">
           <span class="badge accent">🎮 1人練習</span>
@@ -3768,12 +4158,14 @@
     function tableHtml(s) {
       const choosing = s.phase === 'select' && s.me.in_round && !s.my_result && !s.me.folded;
       const isMob = viewMode === 'mobile';
-      const paperBanner = (s.is_paper_example && s.phase !== 'results')
+      const needN = chooseSizeOf(s);
+      const paperBanner = (s.mode !== 'drill' && s.is_paper_example && s.phase !== 'results')
         ? `<div class="callout paper"><span>🤖</span><span><b>フェイクアシストの例題ラウンド</b>：${isMob ? '画面下の「🤖 AI」ボタン' : '画面下部の「🤖 AI の提案を見る」'}を開くと、見かけ上 G(0)=1 に見えるフェイクアシストの罠を確認できます。</span></div>`
         : '';
 
+      const boardCols = Math.max(1, (s.board && s.board.length) || 5);
       const boardZone = (s.board && s.board.length)
-        ? `<div class="cards board-cards">${s.board.map((c, i) => cardHtml(c, { selectable: choosing, zone: 'b', i })).join('')}</div>`
+        ? `<div class="cards board-cards" style="--cols:${boardCols}">${s.board.map((c, i) => cardHtml(c, { selectable: choosing, zone: 'b', i })).join('')}</div>`
         : `<div class="empty">場札を配っています…</div>`;
 
       const handZone = (s.my_hole && s.my_hole.length)
@@ -3792,20 +4184,21 @@
       }
 
       const place = choosing ? placementHtml(s) : '';
-      const modeBanner = isMob && choosing ? '' : modeBannerHtml(s, !choosing && s.phase !== 'results');
+      const modeBanner = (s.mode === 'drill' || (isMob && choosing)) ? '' : modeBannerHtml(s, !choosing && s.phase !== 'results');
       return `
         <section class="table">
           ${mobileStatusStripHtml(s)}
+          ${drillMissionHtml(s)}
           ${paperBanner}
           ${modeBanner}
           ${potHtml(s)}
           ${isMob && choosing ? place : ''}
           <div class="zone">
-            <div class="zone-head"><h3>場のカード</h3><span class="note">共通 5枚</span></div>
+            <div class="zone-head"><h3>場のカード</h3><span class="note">共通 ${boardCols}枚</span></div>
             ${boardZone}
           </div>
           <div class="zone">
-            <div class="zone-head"><h3>あなたの手札</h3><span class="note">${choosing ? '手札から1枚以上含めて計5枚選択' : '秘密ベットで選択へ'}</span></div>
+            <div class="zone-head"><h3>あなたの手札</h3><span class="note">${choosing ? `手札から1枚以上含めて計${needN}枚選択` : '秘密ベットで選択へ'}</span></div>
             ${handZone}
           </div>
           ${!isMob && choosing ? place : ''}
@@ -3896,7 +4289,7 @@
       return `<div class="tf-memo">🧮 定常値メモ G(0): ${expr}<span class="note">※ 安定・プロパー時のみ成立（1±0.05 合格圏内なら整定時間の速さ勝負）</span></div>`;
     }
 
-    function transferFuncBoxHtml(topology, main, side, totalSelected) {
+    function transferFuncBoxHtml(topology, main, side, totalSelected, chooseSize = 5) {
       let body = '';
       if (totalSelected === 0) {
         const formulaHint = topology === 'parallel'
@@ -3930,7 +4323,7 @@
       return `<div class="tf-box">
         <div class="tf-head">
           <span>📐 構成中の伝達関数 G(s)</span>
-          <span class="badge ${totalSelected === 5 ? 'accent' : ''}">${totalSelected} / 5 枚</span>
+          <span class="badge ${totalSelected === chooseSize ? 'accent' : ''}">${totalSelected} / ${chooseSize} 枚</span>
         </div>
         <div class="tf-math">${body}</div>
         ${memo}
@@ -3940,21 +4333,22 @@
 
     function placementHtml(s) {
       const t = topoOf(s);
+      const needN = chooseSizeOf(s);
       const byId = new Map(myCards(s).map(c => [c.id, c]));
       const chosen = mySelected.map(id => byId.get(id)).filter(Boolean);
       const main = chosen.filter(c => !mySpecial.includes(c.id));
       const side = chosen.filter(c => mySpecial.includes(c.id));
       const topology = s.topology || DIFF_TOPO[s.difficulty] || 'series';
-      const tfBox = transferFuncBoxHtml(topology, main, side, chosen.length);
-      const diagram = blockDiagramSvg(topology, main, side, { tap: !!t.need });
+      const tfBox = transferFuncBoxHtml(topology, main, side, chosen.length, needN);
+      const diagram = blockDiagramSvg(topology, main, side, { tap: !!t.need, chooseSize: needN });
 
       if (!t.need) {
-        return `${tfBox}<div class="placement" style="margin-top:10px"><div><b>ブロック線図</b> <span class="note">選んだ5枚の因子で構成される制御系</span></div>${diagram}</div>`;
+        return `${tfBox}<div class="placement" style="margin-top:10px"><div><b>ブロック線図</b> <span class="note">選んだ${needN}枚の因子で構成される制御系</span></div>${diagram}</div>`;
       }
       const mini = (c, sp) => cardHtml(c, { mini: true, special: sp, tag: t.tag, onclick: `toggleSpecial(${c.id})` });
       const slots = n => Array(Math.max(0, n)).fill(cardSlot('?')).join('');
       const mainName = topology === 'feedback' ? '前向き F' : '積の部分';
-      const overflowWarn = (chosen.length === 5 && side.length < t.need)
+      const overflowWarn = (chosen.length === needN && side.length < t.need)
         ? `<div class="callout" style="margin:8px 0 0;border-color:rgba(251,191,36,.45);color:#fde68a">⚠ カードをタップして「${esc(t.slot)}」に ${t.need - side.length} 枚置いてください。</div>`
         : '';
       return `${tfBox}
@@ -4067,7 +4461,7 @@
         text(hx + wh / 2, fy + 30, 'フィードバックブロック H(s)', 'middle', '#fde68a', 11);
         W = xt + GAP + 18; H = 142;
       } else {
-        const cy = 42, boxH = 44, mainN = Math.max(5, main.length);
+        const cy = 42, boxH = 44, mainN = Math.max(opt.chooseSize || 5, main.length);
         const boxW = PAD_X + factorRowWidth(main, mainN) + PAD_X;
         text(8, cy - 8, 'u', 'start');
         const bx = 14 + GAP;
@@ -4089,6 +4483,7 @@
     function selectBarHtml(s) {
       if (!(s.phase === 'select' && s.me.in_round && !s.my_result && !s.me.folded)) return '';
       const n = mySelected.length;
+      const needN = chooseSizeOf(s);
       const t = topoOf(s);
       const placed = mySpecial.length;
       const minHole = s.min_hole || 1;
@@ -4096,27 +4491,28 @@
       const holeUsed = mySelected.filter(id => holeIds.has(id)).length;
       const holeOk = holeUsed >= minHole;
       const specialOk = placed === t.need;
-      const ready = n === 5 && specialOk && holeOk;
+      const ready = n === needN && specialOk && holeOk;
       const holeBadge = holeOk ? `手札 <b>${holeUsed}</b>` : `<span style="color:var(--warn)">手札あと${minHole - holeUsed}</span>`;
       const specialBadge = t.need
         ? (specialOk ? ` · ${esc(t.tag)} <b>${placed}</b>/${t.need}` : ` · <span style="color:var(--warn)">${esc(t.tag)}あと${t.need - placed}</span>`)
         : '';
-      const callPay = s.mode === 'battle' ? Math.min(s.me.chips || 0, s.me.call_needed || 0) : 0;
-      let confirmLabel = callPay > 0 ? `コール (+${callPay}🪙)` : '確定する';
+      const callPay = s.has_betting ? Math.min(s.me.chips || 0, s.me.call_needed || 0) : 0;
+      const isMob = viewMode === 'mobile';
+      let confirmLabel = callPay > 0 ? (isMob ? `コール+${callPay}` : `コール (+${callPay}🪙)`) : (isMob ? '確定' : '確定する');
       if (!ready) {
-        if (n < 5) confirmLabel = `あと${5 - n}枚`;
-        else if (!holeOk) confirmLabel = `手札${minHole}枚以上`;
-        else if (!specialOk) confirmLabel = `${t.tag}あと${t.need - placed}枚`;
+        if (n < needN) confirmLabel = `あと${needN - n}枚`;
+        else if (!holeOk) confirmLabel = `手札${minHole}枚+`;
+        else if (!specialOk) confirmLabel = `${t.tag}あと${t.need - placed}`;
       }
-      const canFold = s.mode === 'battle' && (s.me.call_needed || 0) > 0;
+      const canFold = s.has_betting && (s.me.call_needed || 0) > 0;
       const aiOpen = histOpen.has(hintWhyKey(s));
       const mobAiBtn = (viewMode === 'mobile' && s.my_hint)
         ? `<button class="ghost small ai-toggle-btn ${aiOpen ? 'open' : ''}" onclick="toggleAiHint()">🤖 AI${aiOpen ? '▲' : '▼'}</button>`
         : '';
       return `
         <div class="select-bar">
-          <div class="pips">${[0, 1, 2, 3, 4].map(i => `<span class="pip ${i < n ? 'on' : ''}"></span>`).join('')}</div>
-          <span class="count"><b>${n}</b>/5 · ${holeBadge}${specialBadge}</span>
+          <div class="pips">${Array.from({ length: needN }, (_, i) => `<span class="pip ${i < n ? 'on' : ''}"></span>`).join('')}</div>
+          <span class="count"><b>${n}</b>/${needN} · ${holeBadge}${specialBadge}</span>
           <span class="spacer"></span>
           ${mobAiBtn}
           ${canFold ? `<button class="danger small" onclick="foldRound()">降りる</button>` : ''}
@@ -4206,6 +4602,7 @@
               ${[3, 5, 10].map(v => `<option value="${v}" ${mr === String(v) ? 'selected' : ''}>${v} ラウンド</option>`).join('')}
             </select></label>` : ''}
           <div class="actions" style="margin-top:6px;padding-top:10px;border-top:1px solid var(--line)">
+            <button class="ghost small" onclick="launchDrill()">🎓 チュートリアル（全${DRILL_STAGES.length}ステージ）</button>
             <button class="gold-btn small" onclick="startNextRound('easy', true)">🤖 フェイクアシストの例題</button>
             <button class="ghost small" onclick="resetAndStart()">🔄 チップ・履歴リセット</button>
             <button class="ghost small" onclick="goTitle()">トップ画面へ</button>
@@ -4336,8 +4733,13 @@
         const radio = document.querySelector(`input[name="setupDiff"][value="${diff}"]`);
         if (radio) radio.checked = true;
       }
+      updateSetupDrillBtn();
       if (q.get('example') === 'paper') {
         launchPaperExample();
+      } else if (q.get('drill')) {
+        launchDrill(Number(q.get('drill')) || 1);
+      } else if (q.get('mode') === 'drill') {
+        launchDrill();
       } else if (q.get('mode') === 'practice' || q.get('mode') === 'battle') {
         launchApp(q.get('mode'), { difficulty: setupDiff });
       }

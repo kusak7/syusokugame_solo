@@ -75,10 +75,13 @@
 
   class LocalRoom {
     constructor() {
-      this.mode = 'battle';          // 'battle' (CPU対戦・標準) | 'practice' (CPUなし)
+      this.mode = 'battle';          // 'battle' (CPU対戦・標準) | 'practice' (CPUなし) | 'drill' (入門ドリル)
       this.cpuCount = 2;             // 1 | 2 (battle モード時)
       this.phase = 'lobby';          // 'lobby' | 'board' | 'select' | 'results'
       this.difficulty = 'easy';      // 'easy' | 'normal' | 'hard'
+      this.choose_size = CHOOSE_SIZE;
+      this.drill_stage = null;
+      this.drill_cleared = false;
       this.ai_mode = 'fake';         // 'fake' | 'honest' | 'off'
       this.lie_rate_override = null; // null | 0..1
       this.round = 0;
@@ -132,7 +135,7 @@
     configure(opts = {}) {
       const modeChanged = opts.mode && opts.mode !== this.mode;
       const cpuChanged = typeof opts.cpuCount === 'number' && opts.cpuCount !== this.cpuCount;
-      if (opts.mode === 'practice' || opts.mode === 'battle') this.mode = opts.mode;
+      if (opts.mode === 'practice' || opts.mode === 'battle' || opts.mode === 'drill') this.mode = opts.mode;
       if (typeof opts.cpuCount === 'number') this.cpuCount = Math.max(1, Math.min(2, opts.cpuCount));
       if (opts.difficulty && E.DIFFICULTY_PRESETS[opts.difficulty]) this.difficulty = opts.difficulty;
       if (opts.ai_mode && ['fake', 'honest', 'off'].includes(opts.ai_mode)) this.ai_mode = opts.ai_mode;
@@ -160,7 +163,103 @@
       this.history = [];
       this.phase = 'lobby';
       this.is_paper_example = false;
+      this.choose_size = CHOOSE_SIZE;
+      this.drill_stage = null;
+      this.drill_cleared = false;
       this._initPlayers();
+    }
+
+    _hasBetting() {
+      return this.mode === 'battle' || Boolean(this.mode === 'drill' && this.drill_stage && this.drill_stage.withBet);
+    }
+
+    _hasOpponents() {
+      return this.mode === 'battle' || Boolean(this.mode === 'drill' && this.drill_stage && this.drill_stage.sparringCpu);
+    }
+
+    startDrill(stage) {
+      if (!stage) return false;
+      this.mode = 'drill';
+      this.difficulty = stage.difficulty || 'easy';
+      this.choose_size = stage.choose_size || CHOOSE_SIZE;
+      this.drill_stage = stage;
+      this.drill_cleared = false;
+      this.ai_mode = stage.aiMode === 'paper_fake' ? 'fake' : 'off';
+      this.is_paper_example = stage.aiMode === 'paper_fake';
+      this.pot = 0;
+      this.carry_over = 0;
+      this.table_bet = 0;
+      this.bet_reveal = [];
+      this.round += 1;
+
+      const me = makePlayer('me', 'あなた', false, null);
+      me.in_round = true;
+      me.ever_played = true;
+      this.players = { me };
+
+      const deck = E.buildDeck();
+      const takeByLabel = label => {
+        const idx = deck.findIndex(c => c.label === label);
+        return idx >= 0 ? deck.splice(idx, 1)[0] : deck.pop();
+      };
+      this.board = stage.boardLabels.map(takeByLabel);
+      me.hole = stage.holeLabels.map(takeByLabel);
+
+      if (stage.sparringCpu) {
+        const sc = stage.sparringCpu;
+        const cpu = makePlayer('cpu-drill', sc.name || '練習CPU', true, 'cautious');
+        cpu.in_round = true;
+        cpu.ever_played = true;
+        cpu.hole = sc.holeLabels.map(takeByLabel);
+        const cpuPool = cpu.hole.concat(this.board).slice();
+        const cpuCombo = [];
+        for (const lbl of sc.comboLabels) {
+          const i = cpuPool.findIndex(c => c.label === lbl);
+          if (i >= 0) cpuCombo.push(cpuPool.splice(i, 1)[0]);
+        }
+        cpu.cpu_plan = { combo: cpuCombo, special_ids: [], status: 'OK' };
+        this.players[cpu.id] = cpu;
+      }
+
+      if (stage.withBet) {
+        let totalAnte = 0;
+        for (const p of this._participants()) {
+          const ante = Math.min(p.chips, ANTE);
+          p.chips -= ante;
+          p.bet = ante;
+          p.ante_paid = ante;
+          totalAnte += ante;
+          if (p.is_cpu) {
+            p.secret_bet = stage.sparringCpu && typeof stage.sparringCpu.secretBet === 'number'
+              ? stage.sparringCpu.secretBet : 0;
+          }
+        }
+        this.pot = totalAnte;
+        this.table_bet = Math.max(0, ...this._participants().map(p => p.bet));
+      }
+
+      const cards = this._sevenFor(me);
+      const holeIds = new Set(me.hole.map(c => c.id));
+      me.best = E.bestSummary(cards, this.topology, this.choose_size, holeIds, MIN_HOLE_USE);
+
+      if (stage.aiMode === 'paper_fake') {
+        const hint = this._buildPaperExampleFakeHint(cards, holeIds);
+        me.assist = hint ? {
+          combo_ids: hint.combo.map(c => c.id),
+          special_ids: (hint.special_ids || []).slice(),
+          value: hint.value,
+          dev: hint.dev,
+          settling: hint.settling,
+          reasons: hint.reasons,
+          lie: hint.lie || null,
+          lie_note: hint.lie_note || '',
+        } : null;
+      } else {
+        me.assist = null;
+      }
+
+      this.phase = stage.withBet ? 'board' : 'select';
+      return true;
     }
 
     startRound(opts = {}) {
@@ -178,6 +277,9 @@
         this.difficulty = PAPER_EXAMPLE.difficulty;
         this.ai_mode = 'fake';
       }
+      this.choose_size = CHOOSE_SIZE;
+      this.drill_stage = null;
+      this.drill_cleared = false;
 
       if (this.mode === 'battle' && (this.matchOver() || (this.max_rounds !== null && this.round >= this.max_rounds))) {
         return false;
@@ -435,9 +537,9 @@
       }
     }
 
-    // ---- フォールド（battle モードでレイズされているときのみ） ----
+    // ---- フォールド（ベットありモードでレイズされているときのみ） ----
     fold() {
-      if (this.phase !== 'select' || this.mode !== 'battle') return false;
+      if (this.phase !== 'select' || !this._hasBetting()) return false;
       const me = this.players.me;
       if (!me || !me.in_round || me.folded || me.result) return false;
       if (this.table_bet <= me.bet) return false;
@@ -459,10 +561,10 @@
       const holeIds = new Set(me.hole.map(c => c.id));
       const spIds = (specialIds || []).map(Number).filter(id => cardIds.includes(id));
 
-      if (chosen.length !== CHOOSE_SIZE || spIds.length !== this._specialCount()) return false;
+      if (chosen.length !== this.choose_size || spIds.length !== this._specialCount()) return false;
       if (chosen.filter(c => holeIds.has(c.id)).length < MIN_HOLE_USE) return false;
 
-      if (this.mode === 'battle') {
+      if (this._hasBetting()) {
         const callNeeded = Math.max(0, this.table_bet - me.bet);
         const pay = Math.min(me.chips, callNeeded);
         if (pay > 0) {
@@ -481,24 +583,26 @@
     }
 
     _resolveCpusAndFinish() {
-      if (this.mode === 'battle') {
+      if (this._hasOpponents()) {
         const parts = this._participants();
         for (const p of parts) {
           if (!p.is_cpu || p.folded || p.result) continue;
-          const callNeeded = Math.max(0, this.table_bet - p.bet);
+          const callNeeded = this._hasBetting() ? Math.max(0, this.table_bet - p.bet) : 0;
           const plan = p.cpu_plan;
           // 相手が降りて1人残りになったなら自動的に勝ち
           const othersAlive = parts.filter(q => q.id !== p.id && !q.folded).length;
           if (othersAlive === 0) continue;
 
-          // レイズを受けている場合、手が弱ければフォールド判断
+          // レイズを受けている場合、手が弱ければフォールド判断（ドリル模擬戦CPUは降りずに勝負する）
           if (callNeeded > 0) {
-            const shouldFold = !plan || (plan.status !== 'OK'
-              ? Math.random() < (p.style === 'cautious' ? 0.78 : 0.55)
-              : (plan.dev > 0.45 && Math.random() < (p.style === 'cautious' ? 0.40 : 0.18)));
-            if (shouldFold) {
-              p.folded = true;
-              continue;
+            if (this.mode !== 'drill') {
+              const shouldFold = !plan || (plan.status !== 'OK'
+                ? Math.random() < (p.style === 'cautious' ? 0.78 : 0.55)
+                : (plan.dev > 0.45 && Math.random() < (p.style === 'cautious' ? 0.40 : 0.18)));
+              if (shouldFold) {
+                p.folded = true;
+                continue;
+              }
             }
             const pay = Math.min(p.chips, callNeeded);
             p.chips -= pay;
@@ -519,7 +623,7 @@
     _settlePot(parts, contenders) {
       const won = {};
       for (const p of parts) won[p.id] = 0;
-      if (this.mode !== 'battle') return [won, 0];
+      if (!this._hasBetting()) return [won, 0];
 
       if (!contenders.length) {
         const eff = this.pot;
@@ -610,10 +714,43 @@
       let summary = '';
       let winnerText = 'なし';
 
-      if (this.mode === 'practice') {
+      if (this.mode === 'practice' || this.mode === 'drill') {
         const me = this.players.me;
         const r = me.result;
-        if (r && r.status === 'OK') {
+        if (this.mode === 'drill' && this.drill_stage) {
+          const isBest = this._isBestPlay(me);
+          let cleared = false;
+          if (this.drill_stage.clearRule === 'beat_cpu') {
+            if (!me.folded && r && r.status === 'OK') {
+              const myKey = E.rankKey(r, false);
+              const cpus = parts.filter(p => p.is_cpu);
+              const beatAll = cpus.every(c => E.cmpKey(myKey, E.rankKey(c.result, c.folded)) < 0);
+              cleared = beatAll;
+            }
+          } else if (this.drill_stage.clearRule === 'best') {
+            cleared = Boolean(r && r.status === 'OK' && isBest);
+          } else {
+            cleared = Boolean(r && r.status === 'OK' && r.in_band);
+          }
+          this.drill_cleared = cleared;
+          if (cleared) {
+            winners = [me];
+            const chipTxt = this._hasBetting() ? ` · +${chipWon[me.id] - me.bet} 🪙 獲得！` : '';
+            winnerText = this._hasOpponents() ? '練習CPUに勝利！ステージクリア！' : (isBest ? 'ステージクリア！（最善手）' : 'ステージクリア！');
+            summary = `最終値 ${Number(r.value).toFixed(4)}（整定 ${(r.settling || 0).toFixed(2)}s）${r.fb_stabilized ? ' 🎯FB安定化' : ''}${chipTxt}`;
+          } else if (me.folded) {
+            winnerText = '降りました（フォールド体験OK！）';
+            summary = 'チップを守る「降りる」を体験しました。次は勝負して勝ってみよう！';
+          } else if (r && r.status === 'OK') {
+            winnerText = this.drill_stage.clearRule === 'beat_cpu'
+              ? 'おしい！練習CPUに負けてしまいました'
+              : (this.drill_stage.clearRule === 'best' ? 'おしい！（もっと速い手があります）' : 'おしい！（1±0.05 に入っていません）');
+            summary = `最終値 ${Number(r.value).toFixed(4)}（整定 ${(r.settling || 0).toFixed(2)}s）`;
+          } else {
+            winnerText = '失格（もう一度挑戦してみよう）';
+            summary = r && r.fail_reason ? r.fail_reason : '収束しませんでした';
+          }
+        } else if (r && r.status === 'OK') {
           winners = [me];
           winnerText = this._isBestPlay(me) ? '最善手を達成！' : (r.in_band ? '合格圏で収束！' : '収束達成');
           summary = `最終値 ${Number(r.value).toFixed(4)}（整定 ${(r.settling || 0).toFixed(2)}s）${r.fb_stabilized ? ' 🎯FB安定化' : ''}`;
@@ -724,7 +861,7 @@
           folded: p.folded,
           bet: p.bet,
           chip_won: chipWon[p.id],
-          chip_delta: this.mode === 'battle' ? (chipWon[p.id] - p.bet) : null,
+          chip_delta: this._hasBetting() ? (chipWon[p.id] - p.bet) : null,
           chips: p.chips,
           eliminated: p.eliminated,
           eliminated_round: p.eliminated_round,
@@ -832,7 +969,7 @@
 
     getView() {
       const me = this.players.me;
-      const callNeeded = (this.mode === 'battle' && me.in_round && !me.folded)
+      const callNeeded = (this._hasBetting() && me.in_round && !me.folded)
         ? Math.max(0, this.table_bet - me.bet)
         : 0;
       const endReason = this.matchEndReason();
@@ -854,6 +991,11 @@
         phase: this.phase,
         difficulty: this.difficulty,
         topology: this.topology,
+        choose_size: this.choose_size,
+        drill_stage: this.drill_stage,
+        drill_cleared: this.drill_cleared,
+        has_betting: this._hasBetting(),
+        has_opponents: this._hasOpponents(),
         special_count: this._specialCount(),
         min_hole: MIN_HOLE_USE,
         round: this.round,
